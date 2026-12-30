@@ -84,6 +84,11 @@ describe('search', () => {
     expect(isValidQuery({ text: '(' })).toBe(true);
     expect(createMatcher({ text: 'x*', regex: true })?.ranges('ab')).toEqual([]);
   });
+  it('finds every range after a test', () => {
+    const matcher = createMatcher('a');
+    matcher?.test('aba');
+    expect(matcher?.ranges('aba')).toEqual([[0, 1], [2, 3]]);
+  });
   it('gives the same answer when tested twice', () => {
     const matcher = createMatcher('a');
     expect([matcher?.test('a'), matcher?.test('a')]).toEqual([true, true]);

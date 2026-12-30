@@ -36,6 +36,8 @@ export function createMatcher(query: SearchQuery | string): Matcher | null {
       return pattern.test(text);
     },
     ranges: (text) => {
+      // matchAll starts at lastIndex, which test() moves.
+      pattern.lastIndex = 0;
       const ranges: MatchRange[] = [];
       for (const match of text.matchAll(pattern)) {
         if (match[0].length > 0) ranges.push([match.index, match.index + match[0].length]);

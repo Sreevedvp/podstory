@@ -1,0 +1,117 @@
+@if (toolbar()) {
+  <div class="toolbar" role="toolbar" aria-label="Log controls">
+    <div class="search" [class.invalid]="!validQuery()">
+      <input
+        #searchBox
+        type="search"
+        placeholder="Search logs"
+        aria-label="Search logs"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.aria-invalid]="!validQuery()"
+        [value]="query()"
+        (input)="query.set(searchBox.value)"
+        (keydown)="onSearchKey($event)"
+      />
+      <button
+        type="button"
+        title="Match case"
+        aria-label="Match case"
+        [attr.aria-pressed]="caseSensitive()"
+        (click)="caseSensitive.set(!caseSensitive())"
+      >Aa</button>
+      <button
+        type="button"
+        title="Regular expression"
+        aria-label="Regular expression"
+        [attr.aria-pressed]="regex()"
+        (click)="regex.set(!regex())"
+      >.*</button>
+    </div>
+    @if (query()) {
+      <span class="count">
+        @if (!validQuery()) {
+          Invalid expression
+        } @else if (matchPosition() >= 0) {
+          {{ matchPosition() + 1 | number }} of {{ matchCount() | number }}
+        } @else {
+          {{ matchCount() | number }} matching
+        }
+      </span>
+      <button type="button" aria-label="Previous match" [disabled]="!matchCount()" (click)="goToMatch(-1)">↑</button>
+      <button type="button" aria-label="Next match" [disabled]="!matchCount()" (click)="goToMatch(1)">↓</button>
+    }
+    <span class="space"></span>
+    <button type="button" [attr.aria-pressed]="format() === 'raw'" (click)="toggleFormat()">Raw</button>
+    <button type="button" [attr.aria-pressed]="paused()" (click)="paused.set(!paused())">Pause</button>
+    <button type="button" [attr.aria-pressed]="follow()" (click)="toggleFollow()">Follow</button>
+  </div>
+}
+
+<div
+  #viewport
+  class="viewport"
+  tabindex="0"
+  role="listbox"
+  aria-label="Log lines"
+  [attr.aria-activedescendant]="activeRowId()"
+  (scroll)="onScroll()"
+  (keydown)="onKey($event)"
+>
+  <div class="sizer" [style.height.px]="total() * rowHeight()">
+    <div class="rows" [style.transform]="'translateY(' + offset() + 'px)'">
+      @for (row of rows(); track row.seq) {
+        @if (row.kind === 'gap') {
+          <div
+            class="row gap"
+            role="option"
+            [id]="id + '-' + row.seq"
+            [class.active]="row.seq === activeSeq()"
+            [attr.aria-selected]="row.seq === activeSeq()"
+            [attr.aria-posinset]="row.index + 1"
+            [attr.aria-setsize]="total()"
+          >{{ row.skipped | number }} lines skipped</div>
+        } @else {
+          <div
+            class="row"
+            role="option"
+            [id]="id + '-' + row.seq"
+            [class.active]="row.seq === activeSeq()"
+            [attr.data-level]="row.level"
+            [attr.aria-selected]="row.seq === activeSeq()"
+            [attr.aria-posinset]="row.index + 1"
+            [attr.aria-setsize]="total()"
+            (click)="select(row.seq)"
+          ><span class="time" [title]="row.ts">{{ row.time | date: 'HH:mm:ss.SSS' }}</span><span class="text">@for (segment of row.segments; track $index) {<span
+              [class.match]="segment.match"
+              [class.bold]="segment.style.bold"
+              [class.dim]="segment.style.dim"
+              [class.italic]="segment.style.italic"
+              [class.underline]="segment.style.underline"
+              [class.inverse]="segment.style.inverse"
+              [style.color]="color(segment.style.fg)"
+              [style.background-color]="color(segment.style.bg)"
+            >{{ segment.text }}</span>}@if (row.truncated) {<span class="cut">… line cut</span>}</span></div>
+        }
+      }
+    </div>
+  </div>
+  @if (total() === 0 && stream.status().kind === 'live') {
+    <p class="empty">No log lines yet.</p>
+  }
+</div>
+
+<div class="status" [attr.data-status]="stream.status().kind">
+  <span role="status"><span class="dot" aria-hidden="true"></span>{{ statusText() }}</span>
+  @if (canRetry()) {
+    <button type="button" (click)="stream.retry()">Try again</button>
+  }
+  <span class="space"></span>
+  @if (paused()) {
+    <span>{{ stream.pending() | number }} new lines waiting</span>
+  }
+  @if (!follow() && total() > 0) {
+    <button type="button" (click)="jumpToEnd()">Jump to newest</button>
+  }
+  <span>{{ total() | number }} lines</span>
+</div>

@@ -1,0 +1,38 @@
+{
+  "name": "podstory-web",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "npm run build:core && npm run build:lib && npm run build:app",
+    "test": "npm run test -w @podstory/core && ng test @podstory/angular --watch=false && ng test app --watch=false",
+    "build:core": "npm run build -w @podstory/core",
+    "build:lib": "ng build @podstory/angular",
+    "build:app": "ng build app",
+    "pack": "mkdir -p dist/packs && npm pack -w @podstory/core --pack-destination dist/packs && npm pack ./dist/podstory/angular --pack-destination dist/packs"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  },
+  "workspaces": [
+    "projects/core"
+  ]
+}

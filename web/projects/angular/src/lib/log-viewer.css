@@ -1,0 +1,122 @@
+/* Override any --ps-* variable on ps-log-viewer or an element around it. */
+:host {
+  --_bg: var(--ps-background, light-dark(#ffffff, #14171c));
+  --_bar: var(--ps-bar-background, light-dark(#f4f5f7, #1b1f26));
+  --_text: var(--ps-text, light-dark(#1c2128, #d9dee5));
+  --_muted: var(--ps-muted, light-dark(#5b6573, #97a1af));
+  --_line: var(--ps-border, light-dark(#d8dce2, #2e343d));
+  --_accent: var(--ps-accent, light-dark(#1f5fbf, #7db0ff));
+  --_match: var(--ps-match, light-dark(#ffe08a, #6b5200));
+  --_warn: var(--ps-warn, light-dark(#a86400, #e5b454));
+  --_error: var(--ps-error, light-dark(#c0262d, #ff7b7b));
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--_bg);
+  color: var(--_text);
+  font: 13px/1.4 var(--ps-font, system-ui, sans-serif);
+}
+
+.toolbar,
+.status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--_bar);
+}
+.toolbar { border-bottom: 1px solid var(--_line); }
+.status { border-top: 1px solid var(--_line); color: var(--_muted); font-size: 12px; gap: 12px; }
+.space { flex: 1; }
+.count { color: var(--_muted); font-variant-numeric: tabular-nums; }
+
+button {
+  padding: 3px 9px;
+  border: 1px solid var(--_line);
+  border-radius: 5px;
+  background: var(--_bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--_muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+button[aria-pressed='true'] { border-color: var(--_accent); color: var(--_accent); }
+:is(button, input, .viewport):focus-visible { outline: 2px solid var(--_accent); outline-offset: -1px; }
+
+.search {
+  display: flex;
+  flex: 0 1 320px;
+  min-width: 180px;
+  border: 1px solid var(--_line);
+  border-radius: 5px;
+  background: var(--_bg);
+}
+.search.invalid { border-color: var(--_error); }
+.search input { flex: 1; min-width: 0; padding: 3px 8px; border: 0; background: none; color: inherit; font: inherit; }
+.search button { padding: 3px 6px; border: 0; background: none; color: var(--_muted); }
+.search button[aria-pressed='true'] { color: var(--_accent); font-weight: 600; }
+
+.viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* The component keeps the reading position itself. */
+  overflow-anchor: none;
+  contain: strict;
+}
+.sizer { position: relative; min-width: 100%; width: max-content; }
+.rows { will-change: transform; }
+.row {
+  display: flex;
+  height: var(--ps-row-height);
+  padding: 0 10px 0 7px;
+  border-left: 3px solid transparent;
+  font: 12.5px/var(--ps-row-height) var(--ps-font-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  white-space: pre;
+}
+.row:hover { background: color-mix(in srgb, var(--_text) 5%, transparent); }
+.row.active { background: color-mix(in srgb, var(--_accent) 16%, transparent); }
+.row[data-level='warn'] { border-left-color: var(--_warn); }
+.row:is([data-level='error'], [data-level='fatal']) { border-left-color: var(--_error); }
+.row.gap { color: var(--_warn); font-style: italic; }
+.time { flex: none; width: 13ch; color: var(--_muted); user-select: none; }
+.cut { color: var(--_warn); }
+.empty { position: absolute; inset: 0 auto auto 0; margin: 16px; color: var(--_muted); }
+
+.bold { font-weight: 700; }
+.dim { color: var(--_muted); }
+.italic { font-style: italic; }
+.underline { text-decoration: underline; }
+.inverse { filter: invert(1); background: var(--_bg); }
+.match { background: var(--_match) !important; color: var(--_text) !important; border-radius: 2px; }
+
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--_muted); }
+[data-status='live'] .dot { background: light-dark(#1d8a4a, #4fc47f); }
+[data-status='reconnecting'] .dot { background: var(--_warn); }
+:is([data-status='refused'], [data-status='ended']) .dot { background: var(--_error); }
+
+:host {
+  --ps-ansi-0: light-dark(#1c2128, #6b7480);
+  --ps-ansi-1: light-dark(#c0262d, #ff7b7b);
+  --ps-ansi-2: light-dark(#1a7a40, #5ccb8a);
+  --ps-ansi-3: light-dark(#8f5a00, #e5b454);
+  --ps-ansi-4: light-dark(#1f5fbf, #7db0ff);
+  --ps-ansi-5: light-dark(#8b3aa8, #d79bf0);
+  --ps-ansi-6: light-dark(#0b7285, #62c9d8);
+  --ps-ansi-7: light-dark(#5b6573, #c5ccd6);
+  --ps-ansi-8: light-dark(#6b7480, #97a1af);
+  --ps-ansi-9: light-dark(#d9363e, #ff9a9a);
+  --ps-ansi-10: light-dark(#218a4b, #82dda8);
+  --ps-ansi-11: light-dark(#a86400, #f3cd7e);
+  --ps-ansi-12: light-dark(#2f74dd, #a3c8ff);
+  --ps-ansi-13: light-dark(#a04cc0, #e6bdf7);
+  --ps-ansi-14: light-dark(#0d879c, #92dfe9);
+  --ps-ansi-15: light-dark(#1c2128, #ffffff);
+}
