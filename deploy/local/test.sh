@@ -41,12 +41,17 @@ kubectl rollout status -n payments deploy/api --timeout=240s
 kubectl rollout status -n orders deploy/worker --timeout=240s
 kubectl version | sed -n 's/^Server/Server/p'
 
+docker compose -f deploy/local/compose.yaml up -d --wait
+curl --silent --fail --output /dev/null --retry 60 --retry-all-errors --retry-delay 2 \
+  http://localhost:8180/realms/podstory/.well-known/openid-configuration
+
 (cd go/cmd/podstory && go build -o ../../../bin/podstory .)
 port=${PORT:-8089}
+source deploy/local/env.sh
 # The server uses its own restricted account, as it will inside the cluster.
-PODSTORY_ADDRESS="127.0.0.1:$port" PODSTORY_NAMESPACES=payments,orders \
+PODSTORY_ADDRESS="127.0.0.1:$port" PODSTORY_PUBLIC_URL="http://localhost:$port" \
   PODSTORY_KUBE_CONTEXT="$context" PODSTORY_KUBE_AS=system:serviceaccount:podstory:podstory \
   PODSTORY_WEB_DIR=web/dist/app/browser ./bin/podstory 2>"bin/podstory-$kind_of_cluster.log" &
 server=$!
 curl --silent --fail --retry 20 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/healthz"
-(cd web && PODSTORY_URL="http://127.0.0.1:$port" npx playwright test)
+(cd web && PODSTORY_URL="http://localhost:$port" npx playwright test)

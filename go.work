@@ -3,6 +3,8 @@ go 1.27.0
 use (
 	./go/adapters/httpapi
 	./go/adapters/kube
+	./go/adapters/oidc
+	./go/adapters/postgres
 	./go/cmd/podstory
 	./go/core
 )

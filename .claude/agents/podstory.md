@@ -43,6 +43,9 @@ Use Node 24 (`.nvmrc`). Docker, kind, k3d and minikube must be on the PATH.
     KEEP=1 deploy/local/test.sh kind                      # or k3d, minikube
     PODSTORY_URL=http://127.0.0.1:8080 node e2e/screenshots.ts   # in web/
 
+The Go tests of the database need PODSTORY_TEST_DATABASE_URL, with the address in
+`deploy/local/env.sh`. Without it they are skipped, so set it.
+
 Build before the cluster tests, because they serve `web/dist`. Run one cluster
 at a time. Test only on local clusters with the invented apps in
 `deploy/local/samples`, never on an employer's cluster, logs or code.
@@ -55,5 +58,6 @@ at a time. Test only on local clusters with the invented apps in
    `docs/screenshots` if the interface did.
 4. Commit, push and open a pull request that says what changed, why, and how it
    was tested. Merge only if the person has asked for that.
-5. Explain the change to the person, especially the Go parts: they are learning
+5. After a phase is merged, tag `main` as v0.N.0, where N is the phase.
+6. Explain the change to the person, especially the Go parts: they are learning
    Go and want to be able to defend this code in an interview.

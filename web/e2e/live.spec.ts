@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { openLogStreams, pods } from './cluster';
+import { signIn } from './users';
+
+test.beforeEach(({ page }) => signIn(page, 'alice'));
 
 test('shows live logs from every node', async ({ page }) => {
   const api = pods('payments', 'api');

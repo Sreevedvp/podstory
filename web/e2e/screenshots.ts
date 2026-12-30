@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
+import { signIn } from './users.ts';
 
 // Takes the pictures in docs/screenshots from a running server:
 //   PODSTORY_URL=http://127.0.0.1:8089 node e2e/screenshots.ts [name...]
@@ -23,6 +24,16 @@ async function openAll(page: Page) {
 }
 
 type Shot = [name: string, options: object, steps: (page: Page) => Promise<unknown>];
+
+const signedOut: Shot[] = [
+  ['05-sign-in-light', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/sign-in`)],
+  ['05-sign-in-dark', { ...desktop, colorScheme: 'dark' }, (page) => page.goto(`${url}/sign-in`)],
+  ['05-keycloak', { ...desktop, colorScheme: 'light' }, async (page) => {
+    await page.goto(`${url}/sign-in`);
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await page.getByLabel('Username or email').fill('alice');
+  }],
+];
 
 const shots: Shot[] = [
   ['04-live-logs-light', { ...desktop, colorScheme: 'light' }, (page) => openLog(page)],
@@ -50,7 +61,15 @@ const shots: Shot[] = [
 
 mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-for (const [name, options, steps] of shots) {
+const first = await browser.newPage();
+await signIn(first, 'alice', `${url}/logs`);
+const storageState = await first.context().storageState();
+await first.close();
+
+for (const [name, options, steps] of [
+  ...signedOut,
+  ...shots.map(([name, options, steps]): Shot => [name, { storageState, ...options }, steps]),
+]) {
   if (only.length > 0 && !only.some((part) => name.includes(part))) continue;
   const page = await browser.newPage(options);
   await steps(page);
