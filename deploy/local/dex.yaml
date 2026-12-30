@@ -1,0 +1,32 @@
+# Login provider for local work, with invented users. Everyone has the password
+# "podstory-local".
+issuer: http://localhost:5556/dex
+storage: { type: memory }
+web: { http: 0.0.0.0:5556 }
+oauth2: { skipApprovalScreen: true }
+enablePasswordDB: true
+staticClients:
+  - id: podstory
+    name: PodStory
+    secret: podstory-local-secret
+    redirectURIs:
+      - http://localhost:8080/auth/callback
+      - http://localhost:8089/auth/callback
+      - http://localhost:8090/auth/callback
+staticPasswords:
+  - email: adam@example.com
+    username: adam
+    userID: 00000000-0000-4000-8000-000000000001
+    hash: $2a$10$CYzLp5x6YPCTJSRo.Qclqu7QTzARd1ln9Zpc81qOCk3vQHDDqxhXS
+  - email: olivia@example.com
+    username: olivia
+    userID: 00000000-0000-4000-8000-000000000002
+    hash: $2a$10$CYzLp5x6YPCTJSRo.Qclqu7QTzARd1ln9Zpc81qOCk3vQHDDqxhXS
+  - email: alice@example.com
+    username: alice
+    userID: 00000000-0000-4000-8000-000000000003
+    hash: $2a$10$CYzLp5x6YPCTJSRo.Qclqu7QTzARd1ln9Zpc81qOCk3vQHDDqxhXS
+  - email: bob@example.com
+    username: bob
+    userID: 00000000-0000-4000-8000-000000000004
+    hash: $2a$10$CYzLp5x6YPCTJSRo.Qclqu7QTzARd1ln9Zpc81qOCk3vQHDDqxhXS

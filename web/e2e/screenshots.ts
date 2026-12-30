@@ -38,10 +38,10 @@ type Shot = [name: string, options: object, steps: (page: Page) => Promise<unkno
 const signedOut: Shot[] = [
   ['05-sign-in-light', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/sign-in`)],
   ['05-sign-in-dark', { ...desktop, colorScheme: 'dark' }, (page) => page.goto(`${url}/sign-in`)],
-  ['05-keycloak', { ...desktop, colorScheme: 'light' }, async (page) => {
+  ['05-dex', { ...desktop, colorScheme: 'light' }, async (page) => {
     await page.goto(`${url}/sign-in`);
     await page.getByRole('link', { name: 'Sign in' }).click();
-    await page.getByLabel('Username or email').fill('alice');
+    await page.getByRole('textbox', { name: 'email address' }).fill('alice@example.com');
   }],
 ];
 

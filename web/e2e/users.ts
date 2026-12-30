@@ -2,13 +2,13 @@ import { expect, type Page } from '@playwright/test';
 
 export type User = 'adam' | 'olivia' | 'alice' | 'bob';
 
-/** Signs in through the real login page of Keycloak. */
+/** Signs in through the real login page of Dex. */
 export async function signIn(page: Page, user: User, path = '/logs'): Promise<void> {
   await page.goto(path);
   await page.getByRole('link', { name: 'Sign in' }).click();
-  await page.getByLabel('Username or email').fill(user);
+  await page.getByRole('textbox', { name: 'email address' }).fill(`${user}@example.com`);
   await page.getByRole('textbox', { name: 'Password' }).fill('podstory-local');
-  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.getByRole('button', { name: 'Login' }).click();
   await page.getByTitle(`${user}@example.com`).waitFor({ timeout: 15_000 });
 }
 
