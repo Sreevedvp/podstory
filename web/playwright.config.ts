@@ -14,5 +14,11 @@ export default defineConfig({
     baseURL: process.env['PODSTORY_URL'] ?? 'http://localhost:8080',
     channel: 'chrome',
     screenshot: 'only-on-failure',
+    // Lets the browser open the login provider by its name inside the cluster.
+    launchOptions: {
+      args: process.env['PODSTORY_HOST_RULES']
+        ? [`--host-resolver-rules=${process.env['PODSTORY_HOST_RULES']}`]
+        : [],
+    },
   },
 });

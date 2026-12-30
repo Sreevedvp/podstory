@@ -1,0 +1,62 @@
+# Namespaces whose logs PodStory may offer. They have to exist. PodStory gets a
+# read-only Role in each of them, and nothing anywhere else.
+namespaces: []
+
+# Address in the browser, such as https://logs.example.com. Plain http works for
+# localhost only.
+publicURL: ""
+
+# Login with any OpenID Connect provider. Register <publicURL>/auth/callback there.
+oidc:
+  issuer: ""
+  clientID: ""
+  clientSecret: ""
+  # A Secret of your own with the key "client-secret", instead of clientSecret.
+  existingSecret: ""
+
+# Subject IDs ("sub") of the admins at the provider. Admins give the first access.
+admins: []
+
+database:
+  # A Secret of your own with the key "url", such as
+  # postgres://user:password@host:5432/podstory. Leave it empty for the bundled one.
+  existingSecret: ""
+
+# A single PostgreSQL for small installations. Make your own backups of its volume.
+postgres:
+  enabled: true
+  image: postgres:18-alpine
+  storage: 2Gi
+  # Empty means the default storage class of the cluster.
+  storageClass: ""
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+image:
+  repository: ghcr.io/sreevedvp/podstory
+  # Empty means the version of this chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# One copy can read logs from every node. More copies help only with availability.
+replicas: 1
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 512Mi }
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Name of a TLS Secret for the host of publicURL.
+  tlsSecret: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

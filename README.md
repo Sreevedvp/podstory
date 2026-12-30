@@ -19,7 +19,19 @@ PodStory tells them why a pod died, with the evidence, and records who opened wh
 Tools such as Headlamp and Kubetail show logs well to people who have cluster
 access. PodStory is for the people who should not need it.
 
-> **Work in progress.** The Helm chart and the published packages are still to come.
+## Install
+
+```bash
+helm install podstory oci://ghcr.io/sreevedvp/charts/podstory \
+  --namespace podstory --create-namespace --values my-values.yaml
+```
+
+The [chart's README](deploy/helm/podstory/README.md) has an example of
+`my-values.yaml`. You need an OpenID Connect provider for the login. PostgreSQL is
+included. The image is built for amd64 and arm64, and the same tests run on kind, K3s
+and minikube.
+
+The npm packages and the tagged Go modules are still to come.
 
 ![Two pods merged into one log](docs/screenshots/04-many-pods-together-dark.png)
 
@@ -86,6 +98,7 @@ PodStory is a set of reusable packages with a finished app on top.
 | Server | [`go/cmd/podstory`](go/cmd/podstory) | The adapters put together |
 | TypeScript core | [`web/projects/core`](web/projects/core) | Parsing, buffering, search and reconnecting, with no framework |
 | Angular library | [`web/projects/angular`](web/projects/angular) | `ps-log-viewer` and `ps-crash-story` |
+| Helm chart | [`deploy/helm/podstory`](deploy/helm/podstory) | Installs the image and PostgreSQL |
 | App | [`web/projects/app`](web/projects/app) | The dashboard |
 
 ## Run it locally
@@ -99,7 +112,8 @@ KEEP=1 deploy/local/test.sh kind
 
 This creates a three-node cluster with invented apps, starts Dex and
 PostgreSQL, runs the browser tests and
-leaves the cluster running. To open the dashboard yourself:
+leaves the cluster running. Use `MODE=helm` to
+build the image and test the chart instead. To open the dashboard yourself:
 
 ```bash
 export KUBECONFIG=$PWD/deploy/local/kubeconfig-kind
