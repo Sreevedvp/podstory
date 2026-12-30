@@ -10,3 +10,6 @@ coverage/
 kubeconfig*
 test-results/
 playwright-report/
+# Personal assistant settings stay on each computer.
+.claude/
+CLAUDE.md
