@@ -170,6 +170,22 @@ describe('LogViewer', () => {
     expect(host.follow()).toBe(true);
   });
 
+  it('does not take its own late scroll event for the user returning to the end', async () => {
+    await lines(...Array.from({ length: 100 }, (_, i) => `line ${i}`));
+    const viewport = page.querySelector<HTMLElement>('.viewport')!;
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+    Object.defineProperty(viewport, 'scrollHeight', { value: 2000 });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600 });
+    await press('ArrowUp');
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(host.follow()).toBe(false);
+    viewport.scrollTop = 1000;
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.scrollTop = 1400;
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(host.follow()).toBe(true);
+  });
+
   it('switches JSON lines between formatted and raw', async () => {
     await lines('{"msg":"hi","id":4}');
     expect(texts()).toEqual(['hi id=4']);

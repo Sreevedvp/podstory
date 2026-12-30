@@ -94,6 +94,8 @@ export class LogViewer {
   private readonly viewportHeight = signal(600);
   private readonly scrollTop = signal(0);
   private firstSeq = 0;
+  /** The scroll position this component set last, as the browser stored it. */
+  private ownScrollTop = 0;
 
   private readonly request = computed(
     () => {
@@ -223,7 +225,9 @@ export class LogViewer {
       write: () => {
         const element = this.viewport().nativeElement;
         const position = this.position();
-        if (Math.abs(element.scrollTop - position) >= 1) element.scrollTop = position;
+        if (Math.abs(element.scrollTop - position) < 1) return;
+        element.scrollTop = position;
+        this.ownScrollTop = element.scrollTop;
       },
     });
 
@@ -238,9 +242,11 @@ export class LogViewer {
 
   protected onScroll(): void {
     const { scrollTop, scrollHeight, clientHeight } = this.viewport().nativeElement;
+    // The event for a scroll made by this component arrives a frame later, when
+    // the user may already have stopped following. Only the user's scrolls count.
+    if (scrollTop === this.ownScrollTop) return;
+    this.ownScrollTop = -1;
     const atEnd = scrollHeight - scrollTop - clientHeight < this.rowHeight() / 2;
-    // Setting the position from code also lands here, but never moves away
-    // from where the view already is.
     if (this.follow()) {
       if (atEnd || scrollTop >= this.position() - 1) return;
       this.scrollTop.set(scrollTop);
