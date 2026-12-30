@@ -1,0 +1,44 @@
+:host { display: grid; flex: 1; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 16px; min-height: 0; padding: 4px 20px 20px; }
+
+aside { min-height: 0; overflow: auto; padding: 2px 4px 2px 2px; }
+.namespace { padding: 10px 0; }
+.namespace + .namespace { border-top: 1px solid var(--rule); }
+.namespace h2 { font-size: 17px; font-weight: 650; }
+.namespace h2 a { color: var(--quiet); text-decoration: none; }
+.namespace.open h2 a { color: var(--ink); }
+.namespace h2 a:hover { text-decoration: underline; }
+
+.filter { width: 100%; margin-top: 10px; padding: 5px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; }
+ul { margin: 12px 0 0; padding: 0; list-style: none; }
+li + li { margin-top: 14px; }
+.pod { display: flex; align-items: baseline; gap: 8px; }
+.pod-name { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.suffix { color: var(--quiet); font-weight: 400; }
+.trouble { flex: none; margin-left: auto; color: var(--crash); font-size: 13px; }
+.where, .none { color: var(--quiet); font-size: 13px; }
+.containers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.container { padding: 2px 10px; border: 1px solid var(--rule); border-left: 4px solid var(--amber); border-radius: 4px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.container[data-state='running'] { border-left-color: var(--well); }
+.container[data-state='terminated'] { border-left-color: var(--quiet); }
+.container:hover { border-color: var(--quiet); }
+.container[aria-current] { border-color: var(--harbor); background: var(--harbor); color: var(--on-harbor); font-weight: 600; }
+
+.reader { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.reader > h1 { overflow-wrap: anywhere; font-size: 19px; font-weight: 650; }
+.reader > h1 span { margin-left: 10px; color: var(--quiet); font-weight: 400; }
+ps-log-viewer { flex: 1; min-height: 240px; border: 1px solid var(--rule); border-radius: 8px; }
+.empty { max-width: 46ch; margin: auto; }
+aside .empty { margin: 12px 0; }
+.empty h1 { font-size: 26px; font-weight: 700; }
+.empty h2 { font-size: 17px; }
+.empty p { color: var(--quiet); }
+
+.line { flex: none; max-height: 35%; overflow: auto; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+.line div { display: flex; align-items: center; justify-content: space-between; }
+.line pre { margin: 6px 0 0; font: 13px/1.5 var(--ps-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  :host { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; padding: 4px 12px 12px; }
+  aside { max-height: 45dvh; }
+  .reader { min-height: 70dvh; }
+}

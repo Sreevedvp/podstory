@@ -1,0 +1,8 @@
+:host { display: flex; flex-direction: column; height: 100dvh; }
+header { display: flex; flex: none; align-items: center; gap: 28px; padding: 0 20px; min-height: 52px; }
+.name { color: var(--ink); font-size: 19px; font-weight: 750; letter-spacing: -0.01em; text-decoration: none; }
+nav { display: flex; gap: 4px; }
+nav a { padding: 5px 12px; border-radius: 6px; color: var(--quiet); text-decoration: none; }
+nav a:hover { color: var(--ink); }
+nav a.current { background: var(--surface); color: var(--ink); font-weight: 600; }
+main { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }

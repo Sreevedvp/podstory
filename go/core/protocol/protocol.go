@@ -124,7 +124,7 @@ func ErrorFor(id string, err error) ServerMessage {
 	case errors.Is(err, core.ErrForbidden):
 		return Error(id, CodeForbidden, "You do not have access to this namespace.")
 	case errors.Is(err, core.ErrNotFound):
-		return Error(id, CodeNotFound, "This container or its log does not exist.")
+		return Error(id, CodeNotFound, "There is no log for this container.")
 	case errors.Is(err, core.ErrInvalid):
 		return Error(id, CodeBadRequest, "The request is not valid.")
 	default:

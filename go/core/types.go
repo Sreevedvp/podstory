@@ -44,6 +44,13 @@ type Decision struct {
 	ExpiresAt time.Time
 }
 
+// NamespaceAccess is a namespace that a principal may read.
+type NamespaceAccess struct {
+	Name string `json:"name"`
+	// ExpiresAt is when the access ends. Zero means that it does not.
+	ExpiresAt time.Time `json:"expiresAt,omitzero"`
+}
+
 // Target names one container. Container may be empty if the pod has only one.
 type Target struct {
 	Namespace string `json:"namespace"`

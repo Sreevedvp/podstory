@@ -1,0 +1,82 @@
+<aside aria-label="Pods">
+  @if (namespaces.error(); as error) {
+    <p class="notice" role="alert">{{ errorText(error) }}</p>
+  } @else if (namespaces.hasValue()) {
+    @if (namespaces.value().length === 0) {
+      <div class="empty">
+        <h2>No namespaces yet</h2>
+        <p>Ask the owner of a namespace, or an admin, to give you access.</p>
+      </div>
+    }
+    @for (item of namespaces.value(); track item.name) {
+      <section class="namespace" [class.open]="item.name === namespace()?.name">
+        <h2>
+          <a [routerLink]="[]" [queryParams]="{ ns: item.name }" [attr.aria-current]="item.name === namespace()?.name || null">{{ item.name }}</a>
+        </h2>
+        <app-time-left [expiresAt]="item.expiresAt" />
+        @if (item.name === namespace()?.name) {
+          @if (containers.error(); as error) {
+            <p class="notice" role="alert">{{ errorText(error) }}</p>
+          }
+          @if (pods().length > 6) {
+            <input #filter type="search" class="filter" placeholder="Filter pods" aria-label="Filter pods" [value]="podFilter()" (input)="podFilter.set(filter.value)" />
+          }
+          <ul>
+            @for (pod of shownPods(); track pod.name) {
+              <li>
+                <div class="pod" [title]="pod.name">
+                  <span class="pod-name">{{ pod.stem }}<span class="suffix">{{ pod.suffix }}</span></span>
+                  @if (pod.trouble) {
+                    <span class="trouble">{{ pod.trouble }}</span>
+                  }
+                </div>
+                <div class="where">
+                  {{ pod.node ? 'on ' + pod.node : 'not on a node yet' }}@if (pod.restarts) {, {{ pod.restarts }} {{ pod.restarts === 1 ? 'restart' : 'restarts' }}}
+                </div>
+                <div class="containers">
+                  @for (c of pod.containers; track c.container) {
+                    <a
+                      class="container"
+                      [routerLink]="[]"
+                      [queryParams]="{ ns: c.namespace, pod: c.pod, container: c.container }"
+                      [attr.data-state]="c.state"
+                      [attr.aria-current]="isCurrent(c) || null"
+                      [title]="c.reason || c.state"
+                    >{{ c.container }}</a>
+                  }
+                </div>
+              </li>
+            } @empty {
+              @if (containers.hasValue()) {
+                <li class="none">{{ pods().length ? 'No pod matches the filter.' : 'No pods are running here.' }}</li>
+              }
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+</aside>
+
+<div class="reader">
+  @if (target(); as target) {
+    <h1>{{ target.pod }}@if (target.container) {<span>{{ target.container }}</span>}</h1>
+    <ps-log-viewer [target]="target" [tail]="500" (lineSelected)="line.set($event)" />
+    @if (line(); as line) {
+      <section class="line" aria-label="Selected line">
+        <div><strong>{{ line.ts || 'No timestamp' }}</strong><button type="button" class="button" (click)="this.line.set(null)">Close</button></div>
+        <pre>{{ details(line) }}</pre>
+      </section>
+    }
+  } @else if (namespaces.hasValue() && namespaces.value().length > 0) {
+    <div class="empty">
+      @if (namespace()) {
+        <h1>Pick a container</h1>
+        <p>Its log opens here and keeps up as new lines arrive.</p>
+      } @else {
+        <h1>You cannot read {{ ns() }}</h1>
+        <p>Your access may have ended. Pick another namespace, or ask its owner for access.</p>
+      }
+    </div>
+  }
+</div>

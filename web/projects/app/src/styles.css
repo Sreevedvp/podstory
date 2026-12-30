@@ -1,1 +1,61 @@
-/* You can add global styles to this file, and also import other style files */
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
+
+/* Atkinson Hyperlegible keeps 0 and O, and 1, l and I, apart. Pod names need that. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eaf0f2, #10191d);
+  --surface: light-dark(#fbfdfd, #17242a);
+  --ink: light-dark(#14252c, #dce8ec);
+  --quiet: light-dark(#4d636c, #94abb4);
+  --rule: light-dark(#c9d6da, #2b3d45);
+  --harbor: light-dark(#0c6478, #6cc5d9);
+  --on-harbor: light-dark(#ffffff, #0c1a1f);
+  --amber: light-dark(#955800, #ebb553);
+  --crash: light-dark(#a8233f, #ff8a9a);
+  --well: light-dark(#1c7a4b, #62cb94);
+
+  --ps-background: var(--surface);
+  --ps-bar-background: var(--surface);
+  --ps-text: var(--ink);
+  --ps-muted: var(--quiet);
+  --ps-border: var(--rule);
+  --ps-accent: var(--harbor);
+  --ps-warn: var(--amber);
+  --ps-error: var(--crash);
+  --ps-font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --ps-font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Menlo, monospace;
+
+  font: 15px/1.5 var(--ps-font);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p { margin: 0; }
+a { color: var(--harbor); }
+:focus-visible { outline: 2px solid var(--harbor); outline-offset: 2px; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button:hover { border-color: var(--quiet); }
+.button:disabled { opacity: 0.5; cursor: default; }
+.button.primary { border-color: var(--harbor); background: var(--harbor); color: var(--on-harbor); font-weight: 600; }
+.button.danger { color: var(--crash); }
+
+.notice { padding: 10px 14px; border-left: 4px solid var(--crash); background: var(--surface); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

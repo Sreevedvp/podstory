@@ -1,0 +1,39 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { effect, type Signal } from '@angular/core';
+
+export interface Namespace {
+  readonly name: string;
+  /** When access ends. Absent if it does not. */
+  readonly expiresAt?: string;
+}
+
+export interface Container {
+  readonly namespace: string;
+  readonly pod: string;
+  readonly container: string;
+  readonly node?: string;
+  readonly init?: boolean;
+  readonly state: 'running' | 'waiting' | 'terminated';
+  readonly reason?: string;
+  readonly ready: boolean;
+  readonly restarts: number;
+}
+
+/** The server's own explanation, or a general one if it could not be reached. */
+export function errorText(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    const message: unknown = error.error?.error?.message;
+    if (typeof message === 'string') return message;
+    if (error.status === 0) return 'The PodStory server cannot be reached.';
+  }
+  return 'Something went wrong. Reload the page to try again.';
+}
+
+/** Reloads a resource at an interval, while the page is visible. */
+export function reloadEvery(ms: number, resource: { reload(): boolean }, active: Signal<boolean>): void {
+  effect((onCleanup) => {
+    if (!active()) return;
+    const timer = setInterval(() => document.hidden || resource.reload(), ms);
+    onCleanup(() => clearInterval(timer));
+  });
+}

@@ -172,6 +172,20 @@ func TestTargets(t *testing.T) {
 	}
 }
 
+func TestNamespaces(t *testing.T) {
+	w := newWorld(t, func(c *core.Config) { c.Namespaces = []string{"orders", "payments"} })
+	until := time.Now().Add(time.Hour)
+	w.allow(until)
+	w.access.Set("alice", core.ActionReadLogs, "private", core.Decision{Allowed: true})
+	list, err := w.Namespaces(t.Context(), alice)
+	if err != nil || len(list) != 1 || list[0].Name != "payments" || !list[0].ExpiresAt.Equal(until) {
+		t.Errorf("got %v, %v", list, err)
+	}
+	if _, err := w.Targets(t.Context(), alice, "private"); !errors.Is(err, core.ErrForbidden) {
+		t.Errorf("a namespace outside the list: %v", err)
+	}
+}
+
 func TestStreamDeliversLinesAndRecordsWho(t *testing.T) {
 	w := newWorld(t, func(c *core.Config) { c.MaxLineBytes = 10; c.Redactor = upper{} })
 	w.allow(time.Time{})
