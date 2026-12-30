@@ -29,19 +29,41 @@ describe('Logs page', () => {
   }
 
   it('lists pods and opens the container named in the address', async () => {
-    const { http, page, settle } = await open('/logs?ns=payments&pod=api-8c9fcf4d7-6ngjw&container=api');
+    const { http, page, settle } = await open('/logs?ns=payments&log=api-8c9fcf4d7-6ngjw/api');
     http.expectOne('/api/namespaces').flush([{ name: 'orders' }, { name: 'payments', expiresAt: new Date(Date.now() + 90 * 60_000 + 5000).toISOString() }]);
     await settle();
     http.expectOne('/api/namespaces/payments/pods').flush([
       { namespace: 'payments', pod: 'api-8c9fcf4d7-6ngjw', container: 'api', node: 'w1', state: 'running', ready: true, restarts: 2 },
     ]);
     await settle();
-    expect(page.querySelector('.suffix')?.textContent).toBe('-8c9fcf4d7-6ngjw');
-    expect(page.querySelector('.where')?.textContent).toContain('on w1, 2 restarts');
-    expect(page.querySelector('app-time-left')?.textContent).toBeDefined();
+    expect(page.querySelector('h1')?.textContent).toBe('api-8c9fcf4d7-6ngjw');
+    expect(page.querySelector('dl')?.textContent).toMatch(/Running.*w1.*Restarts2/);
     expect(page.textContent).toContain('1 h 30 min of access left');
-    expect(page.querySelector('.container[aria-current]')?.textContent).toBe('api');
+    expect(page.querySelector('.container.chosen')?.textContent).toContain('api');
     expect(page.querySelector('ps-log-viewer')).not.toBeNull();
+  });
+
+  it('opens every pod of a workload, together or side by side', async () => {
+    const { http, page, settle } = await open('/logs?ns=payments');
+    http.expectOne('/api/namespaces').flush([{ name: 'payments' }]);
+    await settle();
+    const pod = (id: string, container: string) => ({
+      namespace: 'payments', pod: `api-8c9fcf4d7-${id}`, container, state: 'running', ready: true, restarts: 0,
+    });
+    http.expectOne('/api/namespaces/payments/pods').flush([
+      pod('6ngjw', 'api'), pod('6ngjw', 'proxy'), pod('wstms', 'api'), pod('wstms', 'proxy'),
+    ]);
+    await settle();
+    page.querySelector<HTMLButtonElement>('.all')!.click();
+    await settle();
+    expect(page.querySelector('h1')?.textContent).toBe('2 containers');
+    expect([...page.querySelectorAll('.sources li')].map((e) => e.textContent?.trim())).toEqual(['6ngjw', 'wstms']);
+    [...page.querySelectorAll<HTMLButtonElement>('.switch button')][1]!.click();
+    await settle();
+    expect(page.querySelectorAll('ps-log-viewer')).toHaveLength(2);
+    page.querySelector<HTMLInputElement>('.container.chosen input')!.click();
+    await settle();
+    expect(page.querySelector('h1')?.textContent).toBe('api-8c9fcf4d7-wstms');
   });
 
   it('says what to do without access', async () => {

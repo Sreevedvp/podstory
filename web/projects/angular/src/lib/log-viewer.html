@@ -48,6 +48,16 @@
   </div>
 }
 
+@if (sources().size > 0) {
+  <ul class="sources" aria-label="Containers in this log">
+    @for (source of sources().values(); track source.key) {
+      <li [title]="source.title" [style.--source]="source.color">
+        <span class="source-dot" aria-hidden="true"></span>{{ source.label }}@if (source.stopped) {<span class="stopped">{{ source.stopped }}</span>}
+      </li>
+    }
+  </ul>
+}
+
 <div
   #viewport
   class="viewport"
@@ -70,7 +80,7 @@
             [attr.aria-selected]="row.seq === activeSeq()"
             [attr.aria-posinset]="row.index + 1"
             [attr.aria-setsize]="total()"
-          >{{ row.skipped | number }} lines skipped</div>
+          >@if (sources().get(row.source); as source) {<span class="source" [style.--source]="source.color">{{ source.label }}</span>}{{ row.skipped | number }} lines skipped</div>
         } @else {
           <div
             class="row"
@@ -82,7 +92,7 @@
             [attr.aria-posinset]="row.index + 1"
             [attr.aria-setsize]="total()"
             (click)="select(row.seq)"
-          ><span class="time" [title]="row.ts">{{ row.time | date: 'HH:mm:ss.SSS' }}</span><span class="text">@for (segment of row.segments; track $index) {<span
+          ><span class="time" [title]="row.ts">{{ row.time | date: 'HH:mm:ss.SSS' }}</span>@if (sources().get(row.source); as source) {<span class="source" [title]="source.title" [style.--source]="source.color">{{ source.label }}</span>}<span class="text">@for (segment of row.segments; track $index) {<span
               [class.match]="segment.match"
               [class.bold]="segment.style.bold"
               [class.dim]="segment.style.dim"

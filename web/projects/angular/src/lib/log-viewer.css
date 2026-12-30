@@ -51,8 +51,8 @@ button[aria-pressed='true'] { border-color: var(--_accent); color: var(--_accent
 
 .search {
   display: flex;
-  flex: 0 1 320px;
-  min-width: 180px;
+  flex: 1 1 170px;
+  max-width: 320px;
   border: 1px solid var(--_line);
   border-radius: 5px;
   background: var(--_bg);
@@ -87,6 +87,30 @@ button[aria-pressed='true'] { border-color: var(--_accent); color: var(--_accent
 .row:is([data-level='error'], [data-level='fatal']) { border-left-color: var(--_error); }
 .row.gap { color: var(--_warn); font-style: italic; }
 .time { flex: none; width: 13ch; color: var(--_muted); user-select: none; }
+.source {
+  flex: none;
+  box-sizing: content-box;
+  width: var(--_source-width);
+  padding-right: 2ch;
+  overflow: hidden;
+  color: var(--source);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.sources {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--_line);
+  background: var(--_bar);
+  list-style: none;
+}
+.sources li { color: var(--source); font-weight: 600; }
+.source-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--source); }
+.stopped { margin-left: 6px; color: var(--_muted); font-weight: 400; }
 .cut { color: var(--_warn); }
 .empty { position: absolute; inset: 0 auto auto 0; margin: 16px; color: var(--_muted); }
 
@@ -103,6 +127,14 @@ button[aria-pressed='true'] { border-color: var(--_accent); color: var(--_accent
 :is([data-status='refused'], [data-status='ended']) .dot { background: var(--_error); }
 
 :host {
+  --ps-source-0: light-dark(#1f6fb8, #7ab8f5);
+  --ps-source-1: light-dark(#a8480f, #f0a36b);
+  --ps-source-2: light-dark(#2c7a4b, #74cf9a);
+  --ps-source-3: light-dark(#7a4bb5, #c3a0f0);
+  --ps-source-4: light-dark(#b0306a, #f290bb);
+  --ps-source-5: light-dark(#0d7480, #66cbd8);
+  --ps-source-6: light-dark(#7d6200, #dcc35c);
+  --ps-source-7: light-dark(#8a4a3a, #dfa394);
   --ps-ansi-0: light-dark(#1c2128, #6b7480);
   --ps-ansi-1: light-dark(#c0262d, #ff7b7b);
   --ps-ansi-2: light-dark(#1a7a40, #5ccb8a);

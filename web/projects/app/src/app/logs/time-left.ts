@@ -14,9 +14,9 @@ const FULL = 8 * 60 * MINUTE;
     }
   `,
   styles: `
-    :host { display: block; color: var(--quiet); font-size: 13px; }
-    .track { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
-    .fill { display: block; height: 100%; min-width: 3px; background: var(--harbor); transition: width 1s linear; }
+    :host { display: block; color: var(--quiet); font-size: 12px; }
+    .track { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+    .fill { display: block; height: 100%; min-width: 3px; background: var(--blue); transition: width 1s linear; }
     :host(.soon) { color: var(--amber); }
     :host(.soon) .fill { background: var(--amber); }
   `,
