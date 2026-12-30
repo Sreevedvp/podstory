@@ -46,8 +46,13 @@ export class LogsPage {
     const wanted = this.ns();
     return wanted ? all.find((n) => n.name === wanted) : all[0];
   });
+  /**
+   * The name alone. The list of namespaces is loaded again and again, and each time
+   * its objects are new. Depending on them would drop and redraw the pods.
+   */
+  private readonly namespaceName = computed(() => this.namespace()?.name);
   protected readonly containers = httpResource<Container[]>(() => {
-    const name = this.namespace()?.name;
+    const name = this.namespaceName();
     return name ? `/api/namespaces/${encodeURIComponent(name)}/pods` : undefined;
   });
 
@@ -65,7 +70,7 @@ export class LogsPage {
   });
   /** What the address names, even if a pod has gone: its log may still open. */
   protected readonly targets = computed<Target[]>(() => {
-    const namespace = this.namespace()?.name;
+    const namespace = this.namespaceName();
     if (!namespace) return [];
     return this.selected()
       .slice(0, MAX_OPEN)
@@ -83,7 +88,7 @@ export class LogsPage {
   });
 
   constructor() {
-    reloadEvery(10_000, this.containers, computed(() => this.namespace() !== undefined));
+    reloadEvery(10_000, this.containers, computed(() => this.namespaceName() !== undefined));
     reloadEvery(30_000, this.namespaces, computed(() => true));
   }
 

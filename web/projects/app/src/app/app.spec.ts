@@ -70,6 +70,36 @@ describe('Logs page', () => {
     expect(page.querySelector('h1')?.textContent).toBe('api-8c9fcf4d7-wstms');
   });
 
+  it('keeps the page in place when the lists are loaded again', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { http, page, settle } = await open('/logs?ns=payments&log=api-1/api');
+      const pods = [{ namespace: 'payments', pod: 'api-1', container: 'api', state: 'running', ready: true, restarts: 0 }];
+      http.expectOne('/api/namespaces').flush([{ name: 'payments' }]);
+      await settle();
+      http.expectOne('/api/namespaces/payments/pods').flush(pods);
+      await settle();
+      const tree = page.querySelector('app-pod-tree');
+      const viewer = page.querySelector('ps-log-viewer');
+      expect(tree).not.toBeNull();
+
+      vi.advanceTimersByTime(30_000);
+      await settle();
+      http.expectOne('/api/namespaces').flush([{ name: 'payments' }]);
+      await settle();
+      // One request at most: the regular one, not another because of the new list.
+      const again = http.match('/api/namespaces/payments/pods').filter((call) => !call.cancelled);
+      expect(again).toHaveLength(1);
+      expect(page.querySelector('app-pod-tree')).toBe(tree);
+      again[0]!.flush(pods);
+      await settle();
+      expect(page.querySelector('app-pod-tree')).toBe(tree);
+      expect(page.querySelector('ps-log-viewer')).toBe(viewer);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says what to do without access', async () => {
     const { http, page, settle } = await open('/logs');
     http.expectOne('/api/namespaces').flush([]);
