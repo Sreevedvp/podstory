@@ -1,0 +1,1 @@
+{"v":1,"type":"subscribe","id":"s1","target":{"namespace":"payments","pod":"../secrets/x"}}

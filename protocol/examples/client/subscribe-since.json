@@ -1,0 +1,1 @@
+{"v":1,"type":"subscribe","id":"s1","target":{"namespace":"payments","pod":"api-7d9","container":"api"},"since":"2026-12-30T15:30:00.123456789Z"}

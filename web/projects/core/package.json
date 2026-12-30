@@ -1,0 +1,24 @@
+{
+  "name": "@podstory/core",
+  "version": "0.1.0",
+  "description": "Framework-free log parsing, buffering, search and streaming for PodStory",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist", "README.md"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": { "access": "public" }
+}

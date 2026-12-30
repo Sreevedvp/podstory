@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+coverage/
+*.tgz
+.DS_Store
+/bin/
+.env
+*.local
+kubeconfig*
+test-results/
+playwright-report/
