@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Session } from './session';
+import { MAX_WIDTH, MIN_WIDTH, Sidebar } from './sidebar';
 
 /**
  * The frame around every page: a sidebar with the main navigation, and the page.
@@ -10,21 +11,33 @@ import { Session } from './session';
   selector: 'app-shell',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <aside>
-      <a class="name" routerLink="/logs">PodStory</a>
+    <aside [attr.aria-label]="'Sidebar'">
+      <div class="top">
+        <a class="name" routerLink="/logs">PodStory</a>
+        <button
+          type="button"
+          class="collapse"
+          [attr.aria-expanded]="!sidebar.collapsed()"
+          [attr.aria-label]="sidebar.collapsed() ? 'Show sidebar' : 'Hide sidebar'"
+          [title]="sidebar.collapsed() ? 'Show sidebar' : 'Hide sidebar'"
+          (click)="sidebar.collapsed.set(!sidebar.collapsed())"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6.5 3v10" /></svg>
+        </button>
+      </div>
       <nav aria-label="Main">
-        <a routerLink="/logs" routerLinkActive="current" ariaCurrentWhenActive="page">
+        <a routerLink="/logs" routerLinkActive="current" ariaCurrentWhenActive="page" title="Logs">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h8M2.5 9.5h11M2.5 12.5h5" /></svg>
-          Logs
+          <span>Logs</span>
         </a>
-        <a routerLink="/access" routerLinkActive="current" ariaCurrentWhenActive="page">
+        <a routerLink="/access" routerLinkActive="current" ariaCurrentWhenActive="page" title="Access">
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="8" r="2.8" /><path d="M7.8 8h6M11.5 8v2.5" /></svg>
-          Access
+          <span>Access</span>
         </a>
         @if (session.me()?.manages?.length) {
-          <a routerLink="/audit" routerLinkActive="current" ariaCurrentWhenActive="page">
+          <a routerLink="/audit" routerLinkActive="current" ariaCurrentWhenActive="page" title="Audit">
             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3.2l2 1.3" /></svg>
-            Audit
+            <span>Audit</span>
           </a>
         }
       </nav>
@@ -35,30 +48,57 @@ import { Session } from './session';
           <button type="button" (click)="session.signOut()">Sign out</button>
         </div>
       }
+      @if (!sidebar.collapsed()) {
+        <div
+          class="handle"
+          role="separator"
+          tabindex="0"
+          aria-orientation="vertical"
+          aria-label="Width of the sidebar"
+          title="Drag to resize. Double-click to reset."
+          [attr.aria-valuenow]="sidebar.width()"
+          [attr.aria-valuemin]="min"
+          [attr.aria-valuemax]="max"
+          [class.dragging]="dragging()"
+          (pointerdown)="startDrag($event)"
+          (pointermove)="drag($event)"
+          (pointerup)="dragging.set(false)"
+          (pointercancel)="dragging.set(false)"
+          (dblclick)="sidebar.reset()"
+          (keydown)="onKey($event)"
+        ></div>
+      }
     </aside>
     <main><ng-content /></main>
   `,
-  styles: `
-    :host { display: grid; grid-template-columns: 272px minmax(0, 1fr); height: 100%; }
-    aside { display: flex; flex-direction: column; min-height: 0; padding: 14px 8px 8px; background: var(--side); }
-    .side { flex: 1; min-height: 0; overflow: auto; }
-    .account { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 13px; }
-    .account span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .account button { flex: none; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
-    .account button:hover { background: var(--hover); color: var(--ink); }
-    .name { display: block; padding: 4px 8px 12px; color: var(--ink); font-size: 15px; font-weight: 650; text-decoration: none; }
-    nav { display: grid; gap: 1px; }
-    nav a { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; color: var(--quiet); font-weight: 500; text-decoration: none; }
-    nav a:hover { background: var(--hover); }
-    nav a.current { background: var(--chosen); color: var(--ink); }
-    svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
-    main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
-    @media (max-width: 760px) {
-      :host { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-      aside { max-height: 38dvh; border-bottom: 1px solid var(--rule); }
-    }
-  `,
+  styleUrl: './shell.css',
+  host: { '[class.collapsed]': 'sidebar.collapsed()', '[style.--side-width.px]': 'sidebar.width()' },
 })
 export class Shell {
   protected readonly session = inject(Session);
+  protected readonly sidebar = inject(Sidebar);
+  protected readonly dragging = signal(false);
+  protected readonly min = MIN_WIDTH;
+  protected readonly max = MAX_WIDTH;
+
+  protected startDrag(event: PointerEvent): void {
+    // The handle keeps receiving the pointer when it moves over the page.
+    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+    this.dragging.set(true);
+    event.preventDefault();
+  }
+
+  protected drag(event: PointerEvent): void {
+    if (this.dragging()) this.sidebar.resize(event.clientX);
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    const step = event.shiftKey ? 64 : 16;
+    if (event.key === 'ArrowLeft') this.sidebar.resize(this.sidebar.width() - step);
+    else if (event.key === 'ArrowRight') this.sidebar.resize(this.sidebar.width() + step);
+    else if (event.key === 'Home') this.sidebar.resize(MIN_WIDTH);
+    else if (event.key === 'End') this.sidebar.resize(MAX_WIDTH);
+    else return;
+    event.preventDefault();
+  }
 }

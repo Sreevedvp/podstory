@@ -1,0 +1,68 @@
+@if (podCount() > 8 || troubleCount() > 0) {
+  <div class="tools">
+    @if (podCount() > 8) {
+      <input #filter type="search" placeholder="Filter {{ podCount() }} pods" aria-label="Filter pods" [value]="query()" (input)="query.set(filter.value)" />
+    }
+    @if (troubleCount() > 0 && troubleCount() < podCount()) {
+      <button type="button" class="attention" [attr.aria-pressed]="onlyTrouble()" (click)="onlyTrouble.set(!onlyTrouble())">
+        {{ troubleCount() }} {{ troubleCount() === 1 ? 'needs' : 'need' }} attention
+      </button>
+    }
+  </div>
+}
+
+@for (workload of shown(); track workload.name) {
+  @if (workload.pods.length === 1) {
+    <ng-container [ngTemplateOutlet]="podRow" [ngTemplateOutletContext]="{ $implicit: workload.pods[0], label: workload.pods[0].name }" />
+  } @else {
+    @let isOpen = isWorkloadOpen(workload);
+    <div class="workload">
+      <button type="button" class="toggle" [attr.aria-expanded]="isOpen" (click)="toggle(workload.name, isOpen)">
+        <span class="arrow" aria-hidden="true"></span>
+        <span class="label">{{ workload.name }}</span>
+        <span class="count">{{ workload.pods.length }}</span>
+        @if (troubled(workload); as count) {<span class="bad">{{ count }} failing</span>}
+      </button>
+      <button type="button" class="all" [attr.aria-label]="'Open all ' + workload.name + ' pods'" (click)="openAll(workload)">Open all</button>
+    </div>
+    @if (isOpen) {
+      @let visible = visiblePods(workload);
+      <div class="group">
+        @for (pod of visible; track pod.name) {
+          <ng-container [ngTemplateOutlet]="podRow" [ngTemplateOutletContext]="{ $implicit: pod, label: pod.name.slice(workload.name.length + 1) || pod.name }" />
+        }
+        @if (visible.length < workload.pods.length) {
+          <button type="button" class="rest" (click)="showAll(workload)">{{ workload.pods.length - visible.length }} more</button>
+        }
+      </div>
+    }
+  }
+} @empty {
+  <p>{{ podCount() ? 'No pod matches the filter.' : 'No pods are running here.' }}</p>
+}
+
+<ng-template #podRow let-pod let-label="label">
+  <div class="row pod" [class.chosen]="isPodChosen(pod)" [title]="pod.name + ', ' + pod.state">
+    <span class="mark">
+      <span class="dot" [class]="pod.health" aria-hidden="true"></span>
+      <input type="checkbox" [checked]="isOpen(pod.main)" [attr.aria-label]="'Show ' + pod.name + ' together with others'" (change)="flip(pod.main)" />
+    </span>
+    <button type="button" class="open" [attr.aria-label]="pod.name + ', ' + pod.state" (click)="open.emit([key(pod.main)])">{{ label }}</button>
+    @if (pod.containers.length > 1) {
+      @let podOpen = isPodOpen(pod);
+      <button type="button" class="more" [attr.aria-expanded]="podOpen" [attr.aria-label]="'Containers of ' + pod.name" (click)="toggle('/' + pod.name, podOpen)">{{ pod.containers.length }}<span class="arrow" aria-hidden="true"></span></button>
+    }
+  </div>
+  @if (isPodOpen(pod)) {
+    @for (c of pod.containers; track c.container) {
+      <div class="row container" [class.chosen]="isOpen(c)" [title]="c.container + ', ' + state(c)">
+        <span class="mark">
+          <span class="dot small" [class]="health(c)" aria-hidden="true"></span>
+          <input type="checkbox" [checked]="isOpen(c)" [attr.aria-label]="'Show ' + c.pod + ' ' + c.container + ' together with others'" (change)="flip(c)" />
+        </span>
+        <button type="button" class="open" (click)="open.emit([key(c)])">{{ c.container }}</button>
+        @if (c.init) {<span class="count">init</span>}
+      </div>
+    }
+  }
+</ng-template>

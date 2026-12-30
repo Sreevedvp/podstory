@@ -13,8 +13,10 @@ const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 } as
 
 async function openLog(page: Page, container = 'api') {
   await page.goto(`${url}/logs?ns=payments`);
-  await page.locator('.container').getByRole('button', { name: container, exact: true }).first().click();
-  await page.locator('ps-log-viewer .row').nth(20).waitFor();
+  if (container === 'api') await page.locator('.pod .open').first().click();
+  else await page.locator('.container .open', { hasText: container }).first().click();
+  // A phone shows only a few lines.
+  await page.locator('ps-log-viewer .row').nth(8).waitFor();
 }
 
 async function openAll(page: Page) {
@@ -101,6 +103,29 @@ const shots: Shot[] = [
   ['07-masked-secrets', { ...desktop, colorScheme: 'dark' }, async (page) => {
     await page.goto(`${url}/logs?ns=incidents&log=bad-password/orders&ask=logs-before-the-crash`);
     await page.locator('ps-log-lines .row').first().waitFor();
+  }],
+  ['08-hundreds-of-pods', { ...desktop, colorScheme: 'light' }, async (page) => {
+    // Invented pods, because a laptop cannot run this many.
+    const services = ['cart', 'checkout', 'catalog', 'email', 'fraud-check', 'gateway', 'inventory', 'invoices', 'ledger', 'notifications', 'pricing', 'profile', 'recommendations', 'refunds', 'reports', 'search', 'sessions', 'shipping', 'tax', 'webhooks'];
+    const letters = 'bcdfghjklm';
+    const list = services.flatMap((service, s) =>
+      Array.from({ length: 20 }, (_, i) => {
+        const broken = (service === 'refunds' && i < 2) || (service === 'search' && i === 7);
+        return {
+          namespace: 'payments', container: service, node: `worker-${(i % 9) + 1}`, restarts: broken ? 6 : 0, ready: !broken,
+          pod: `${service}-6f8d9c7b5${s % 10}-${letters[i % 10]}${letters[(i * 3 + s) % 10]}x${i % 10}${letters[Math.floor(i / 10)]}`,
+          state: broken ? 'waiting' : 'running', ...(broken ? { reason: 'CrashLoopBackOff' } : {}),
+        };
+      }),
+    );
+    await page.route('**/api/namespaces/payments/pods', (route) => route.fulfill({ json: list }));
+    await page.route('**/presets/unhealthy-pods', (route) => route.fulfill({ json: { pods: list.filter((c) => !c.ready) } }));
+    await page.goto(`${url}/logs?ns=payments`);
+    await page.locator('.workload').first().waitFor();
+  }],
+  ['08-sidebar-hidden', { ...desktop, colorScheme: 'light' }, async (page) => {
+    await openAll(page);
+    await page.getByRole('button', { name: 'Hide sidebar' }).click();
   }],
   ['04-pick-a-container', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs?ns=payments`)],
 ];

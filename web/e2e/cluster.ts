@@ -4,8 +4,15 @@ export function kubectl(...args: string[]): string {
   return execFileSync('kubectl', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Log requests that the API server is serving right now, from its own metrics. */
+/**
+ * Log requests that the API server is serving right now, from its own metrics. The
+ * ones that were open before the tests, such as in someone's own browser, do not count.
+ */
 export function openLogStreams(): number {
+  return allLogStreams() - Number(process.env['PODSTORY_OTHER_STREAMS'] ?? 0);
+}
+
+export function allLogStreams(): number {
   return kubectl('get', '--raw', '/metrics')
     .split('\n')
     .filter((line) => line.startsWith('apiserver_longrunning_requests{') && line.includes('subresource="log"'))
