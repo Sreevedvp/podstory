@@ -43,7 +43,7 @@ kubectl version | sed -n 's/^Server/Server/p'
 
 docker compose -f deploy/local/compose.yaml up -d --wait
 curl --silent --fail --output /dev/null --retry 60 --retry-all-errors --retry-delay 2 \
-  http://localhost:8180/realms/podstory/.well-known/openid-configuration
+  http://localhost:5556/dex/.well-known/openid-configuration
 
 (cd go/cmd/podstory && go build -o ../../../bin/podstory .)
 port=${PORT:-8089}

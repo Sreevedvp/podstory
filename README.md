@@ -66,6 +66,12 @@ often for about an hour. The screen says when something is gone.
 Common tokens and passwords are masked in logs, events and messages. This is best
 effort and will miss some. Access control is the real protection.
 
+## Login
+
+PodStory works with any OpenID Connect provider, such as Dex, Keycloak or Entra ID.
+The local setup uses Dex. Issuer and subject identify a person, so switching the
+provider creates new users, and they need new grants.
+
 ## Parts
 
 PodStory is a set of reusable packages with a finished app on top.
@@ -91,7 +97,7 @@ cd web && npm ci && npm run build && cd ..
 KEEP=1 deploy/local/test.sh kind
 ```
 
-This creates a three-node cluster with invented apps, starts Keycloak and
+This creates a three-node cluster with invented apps, starts Dex and
 PostgreSQL, runs the browser tests and
 leaves the cluster running. To open the dashboard yourself:
 
@@ -101,8 +107,9 @@ source deploy/local/env.sh
 PODSTORY_KUBE_CONTEXT=kind-podstory ./bin/podstory
 ```
 
-Then visit http://localhost:8080 and sign in as `alice`, `bob`, `olivia` or `adam`
-with the password `podstory-local`. The Go tests that need a database run if
+Then visit http://localhost:8080 and sign in as `alice@example.com` (viewer) or
+`adam@example.com` (admin) with the password `podstory-local`. `olivia` and `bob`
+exist, too. The Go tests that need a database run if
 `PODSTORY_TEST_DATABASE_URL` is set to the address in `deploy/local/env.sh`.
 
 ## Limits
