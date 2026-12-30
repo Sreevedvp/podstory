@@ -53,7 +53,9 @@
                 "input": "projects/app/public"
               }
             ],
-            "styles": ["projects/app/src/styles.css"]
+            "styles": [
+              "projects/app/src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
@@ -69,7 +71,15 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,

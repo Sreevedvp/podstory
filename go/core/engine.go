@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -29,6 +30,9 @@ type Config struct {
 	// Redactor masks secrets. Nil leaves lines unchanged.
 	Redactor Redactor
 	Logger   *slog.Logger
+	// Namespaces, if set, are the only ones this engine serves. A grant for any
+	// other namespace has no effect.
+	Namespaces []string
 
 	// RecheckInterval is how often open streams confirm that access still holds.
 	RecheckInterval time.Duration
@@ -102,9 +106,25 @@ func (e *Engine) Targets(ctx context.Context, principal Principal, namespace str
 	return targets, nil
 }
 
+// Namespaces lists the configured namespaces that the principal may read.
+func (e *Engine) Namespaces(ctx context.Context, principal Principal) ([]NamespaceAccess, error) {
+	readable := []NamespaceAccess{}
+	for _, namespace := range e.config.Namespaces {
+		decision, err := e.authorize(ctx, principal, ActionReadLogs, Resource{Namespace: namespace})
+		if errors.Is(err, ErrForbidden) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		readable = append(readable, NamespaceAccess{Name: namespace, ExpiresAt: decision.ExpiresAt})
+	}
+	return readable, nil
+}
+
 // authorize returns a decision only if it allows the action right now.
 func (e *Engine) authorize(ctx context.Context, principal Principal, action Action, resource Resource) (Decision, error) {
-	if principal.ID == "" {
+	if principal.ID == "" || len(e.config.Namespaces) > 0 && !slices.Contains(e.config.Namespaces, resource.Namespace) {
 		return Decision{}, ErrForbidden
 	}
 	ctx, cancel := context.WithTimeout(ctx, e.config.CheckTimeout)

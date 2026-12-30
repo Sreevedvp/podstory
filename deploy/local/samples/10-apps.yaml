@@ -1,0 +1,76 @@
+# Invented apps that write logs. Two replicas with a spread rule put one pod of
+# "api" on each worker.
+apiVersion: v1
+kind: Namespace
+metadata: { name: payments }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: orders }
+---
+# Never listed for PodStory, so tests can prove that it stays out of reach.
+apiVersion: v1
+kind: Namespace
+metadata: { name: private }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, namespace: payments }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      terminationGracePeriodSeconds: 1
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: { matchLabels: { app: api } }
+      containers:
+        - name: api
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              n=0
+              while true; do
+                n=$((n+1))
+                echo "{\"level\":\"info\",\"msg\":\"payment accepted\",\"payment\":$n,\"host\":\"$HOSTNAME\"}"
+                [ $((n % 7)) -eq 0 ] && printf '\033[33mWARN\033[0m  payment %s is slow\n' $n
+                [ $((n % 15)) -eq 0 ] && printf '\033[31mERROR\033[0m payment %s was declined\n' $n
+                sleep 0.5
+              done
+          resources: { limits: { memory: 32Mi } }
+        - name: proxy
+          image: busybox:1.37
+          command: ["sh", "-c", "while true; do echo \"GET /healthz 200\"; sleep 3; done"]
+          resources: { limits: { memory: 16Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: worker, namespace: orders }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: worker
+          image: busybox:1.37
+          command: ["sh", "-c", "n=0; while true; do n=$((n+1)); echo \"INFO order $n packed\"; sleep 1; done"]
+          resources: { limits: { memory: 16Mi } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: secretive, namespace: private }
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "while true; do echo private line; sleep 1; done"]

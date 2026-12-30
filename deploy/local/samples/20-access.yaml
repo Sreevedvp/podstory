@@ -1,0 +1,35 @@
+# What the PodStory server may do in the cluster. The Helm chart creates the same
+# Role for each listed namespace.
+apiVersion: v1
+kind: Namespace
+metadata: { name: podstory }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: podstory, namespace: podstory }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: podstory-reader, namespace: payments }
+rules:
+  - { apiGroups: [""], resources: [pods, events], verbs: [get, list] }
+  - { apiGroups: [""], resources: [pods/log], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: podstory-reader, namespace: orders }
+rules:
+  - { apiGroups: [""], resources: [pods, events], verbs: [get, list] }
+  - { apiGroups: [""], resources: [pods/log], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: podstory-reader, namespace: payments }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: podstory-reader }
+subjects: [{ kind: ServiceAccount, name: podstory, namespace: podstory }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: podstory-reader, namespace: orders }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: podstory-reader }
+subjects: [{ kind: ServiceAccount, name: podstory, namespace: podstory }]
