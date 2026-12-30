@@ -9,11 +9,31 @@ Tick several pods to read them in one log, in order of time, or side by side.
 
 ![Two pods merged into one log](docs/screenshots/04-many-pods-together-dark.png)
 
+## Who may do what
+
+Access belongs to one namespace and can end by itself, for example after two hours.
+
+![An owner gives access that ends](docs/screenshots/06-access-owner-light.png)
+
+| | Viewer | Owner | Admin |
+| --- | --- | --- | --- |
+| Read logs | Granted namespaces | Owned namespaces | Only with a grant |
+| Give and remove viewer access | No | Owned namespaces | Any namespace |
+| Make someone an owner | No | No | Yes |
+| Read the audit list | No | Owned namespaces | All |
+
+- No grant means no access, and so does a database error.
+- An owner cannot give access that lasts longer than their own.
+- Open logs close when a grant expires, and within 30 seconds after it is removed.
+- A log opens only after its audit record has been written.
+- People can be given access once they have signed in for the first time.
+- Removing an owner does not remove the access that this owner gave to others.
+
+## Parts
+
 PodStory is a set of reusable packages with a finished app on top.
 
-> **Work in progress.** Login works. Grants, the audit list and the crash story are
-> still being built. Until grants exist, everyone who signs in can read the listed
-> namespaces, so the server only listens on localhost.
+> **Work in progress.** The crash story and the Helm chart are still being built.
 
 | Part | Where | What it is |
 | --- | --- | --- |

@@ -6,6 +6,10 @@ export default defineConfig({
   workers: 1,
   timeout: 90_000,
   reporter: 'list',
+  projects: [
+    { name: 'setup', testMatch: 'setup.ts' },
+    { name: 'browser', dependencies: ['setup'] },
+  ],
   use: {
     baseURL: process.env['PODSTORY_URL'] ?? 'http://localhost:8080',
     channel: 'chrome',

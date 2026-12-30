@@ -1,0 +1,56 @@
+<app-shell>
+  <div class="page">
+    <header class="top">
+      <div>
+        <h1>Audit</h1>
+        <p>Who opened which logs, and who changed access.</p>
+      </div>
+      <div class="controls">
+        <label>
+          Namespace
+          <select #choice [value]="ns() ?? ''" (change)="choose(choice.value)">
+            <option value="" [selected]="!ns()">All</option>
+            @for (item of session.me()?.manages ?? []; track item.name) {
+              <option [value]="item.name" [selected]="item.name === ns()">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="button" (click)="newest.reload()">Refresh</button>
+      </div>
+    </header>
+
+    @if (newest.error(); as error) {
+      <p class="notice" role="alert">{{ errorText(error) }}</p>
+    } @else if (newest.hasValue()) {
+      @if (entries().length === 0) {
+        <p class="none">Nothing has happened here yet.</p>
+      } @else {
+        <div class="scroll">
+          <table>
+            <thead><tr><th>When</th><th>Person</th><th>What</th><th>Namespace</th></tr></thead>
+            <tbody>
+              @for (entry of entries(); track entry.id) {
+                <tr>
+                  <td class="when" [title]="entry.at">{{ entry.at | date: 'd MMM, HH:mm:ss' }}</td>
+                  <td>{{ entry.email }}</td>
+                  <td>
+                    {{ describe(entry) }}
+                    @if (isRefusal(entry)) {<span class="tag red">Refused</span>}
+                    @if (entry.action === 'grant.create') {
+                      <span class="quiet">{{ entry.details['expiresAt'] ? 'until ' + (entry.details['expiresAt'] | date: 'd MMM, HH:mm') : 'without an end' }}</span>
+                    }
+                  </td>
+                  <td>{{ entry.namespace }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (problem()) {<p class="notice" role="alert">{{ problem() }}</p>}
+        @if (more()) {
+          <button type="button" class="button older" (click)="loadOlder()">Load older</button>
+        }
+      }
+    }
+  </div>
+</app-shell>

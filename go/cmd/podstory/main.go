@@ -33,9 +33,6 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err := requireLoopback(config.Address); err != nil {
-		return err
-	}
 	client, err := kube.NewClient(kube.ClientOptions{Context: config.KubeContext, Impersonate: config.KubeAs})
 	if err != nil {
 		return err
@@ -62,15 +59,15 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	engine, err := core.New(core.Config{
 		Source:     kube.NewSource(client),
-		Authorizer: everyoneSignedIn{},
-		Audit:      logAudit{logger},
+		Authorizer: store,
+		Audit:      store,
 		Logger:     logger,
 		Namespaces: config.Namespaces,
 	})
 	if err != nil {
 		return err
 	}
-	return serve(ctx, logger, config.Address, routes(config, logger, engine, login))
+	return serve(ctx, logger, config.Address, routes(config, logger, engine, login, store))
 }
 
 func serve(ctx context.Context, logger *slog.Logger, address string, handler http.Handler) error {

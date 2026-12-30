@@ -19,6 +19,28 @@ export interface Container {
   readonly restarts: number;
 }
 
+export interface Grant {
+  readonly id: string;
+  readonly email: string;
+  readonly namespace: string;
+  readonly role: 'viewer' | 'owner';
+  readonly grantedBy: string;
+  readonly createdAt: string;
+  readonly expiresAt?: string;
+  /** Whether this user may remove it. */
+  readonly manageable: boolean;
+}
+
+export interface AuditEntry {
+  readonly id: number;
+  readonly email: string;
+  readonly action: string;
+  readonly namespace: string;
+  readonly pod?: string;
+  readonly at: string;
+  readonly details: Readonly<Record<string, string | undefined>>;
+}
+
 /** The server's own explanation, or a general one if it could not be reached. */
 export function errorText(error: unknown): string {
   if (error instanceof HttpErrorResponse) {

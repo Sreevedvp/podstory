@@ -27,7 +27,7 @@ describe('Logs page', () => {
       harness.detectChanges();
     };
     const me = http.expectOne('/api/me');
-    if (signedIn) me.flush({ id: '1', email: 'alice@example.com', admin: false, csrfToken: 't' });
+    if (signedIn) me.flush({ id: '1', email: 'alice@example.com', admin: false, manages: [], csrfToken: 't' });
     else me.flush({}, { status: 401, statusText: 'x' });
     return { http, page, settle, harness };
   }

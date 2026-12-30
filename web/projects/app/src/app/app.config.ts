@@ -3,13 +3,13 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { providePodStory } from '@podstory/angular';
 import { routes } from './app.routes';
-import { signInWhenNeeded } from './shared/session';
+import { sendCsrfToken, signInWhenNeeded } from './shared/session';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([signInWhenNeeded])),
+    provideHttpClient(withInterceptors([sendCsrfToken, signInWhenNeeded])),
     providePodStory({ streamUrl: '/api/stream' }),
   ],
 };

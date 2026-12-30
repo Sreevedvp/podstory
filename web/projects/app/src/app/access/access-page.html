@@ -1,0 +1,98 @@
+<app-shell>
+  <div class="page">
+    <header>
+      <h1>Access</h1>
+      <p>Who can read which logs, and for how long.</p>
+    </header>
+
+    @if (managed().length > 0) {
+      <form [formRoot]="form" aria-labelledby="give">
+        <h2 id="give">Give access</h2>
+        <div class="fields">
+          <label class="person">
+            Person
+            <input type="email" placeholder="name@example.com" autocomplete="off" [formField]="form.email" />
+          </label>
+          <label>
+            Namespace
+            <select [formField]="form.namespace">
+              @for (item of managed(); track item.name) {
+                <option [value]="item.name">{{ item.name }}</option>
+              }
+            </select>
+          </label>
+          @if (session.me()?.admin) {
+            <label>
+              Role
+              <select [formField]="form.role">
+                <option value="viewer">Viewer</option>
+                <option value="owner">Owner</option>
+              </select>
+            </label>
+          }
+          <label>
+            Lasts for
+            <select [formField]="form.hours">
+              @for (duration of durations; track duration.value) {
+                <option [value]="duration.value">{{ duration.label }}</option>
+              }
+            </select>
+          </label>
+          <button class="button primary" [disabled]="form().submitting()">Give access</button>
+        </div>
+        @for (field of [form.email(), form.namespace(), form.hours()]; track $index) {
+          @if (field.touched() && field.errors()[0]; as error) {
+            <p class="error">{{ error.message }}</p>
+          }
+        }
+        @if (form.role().value() === 'owner') {
+          <p class="hint">Owners read logs, give viewer access and see the audit list of this namespace.</p>
+        }
+      </form>
+    }
+
+    <div role="status">
+      @if (message()) {<p class="done">{{ message() }}</p>}
+    </div>
+    @if (problem()) {<p class="notice" role="alert">{{ problem() }}</p>}
+
+    <section>
+      <h2>Active access</h2>
+      @if (grants.error(); as error) {
+        <p class="notice" role="alert">{{ errorText(error) }}</p>
+      } @else if (grants.hasValue()) {
+        @if (grants.value().length === 0) {
+          <p class="none">Nobody has access yet.{{ managed().length ? '' : ' Ask the owner of a namespace, or an admin.' }}</p>
+        } @else {
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr><th>Person</th><th>Namespace</th><th>Role</th><th>Time</th><th>Given by</th><th><span class="hidden">Remove</span></th></tr>
+              </thead>
+              <tbody>
+                @for (grant of grants.value(); track grant.id) {
+                  <tr>
+                    <td>{{ grant.email }}</td>
+                    <td>{{ grant.namespace }}</td>
+                    <td><span class="tag" [class.owner]="grant.role === 'owner'">{{ grant.role === 'owner' ? 'Owner' : 'Viewer' }}</span></td>
+                    <td class="time">
+                      @if (grant.expiresAt) {<app-time-left [expiresAt]="grant.expiresAt" />} @else {No end}
+                    </td>
+                    <td class="quiet">{{ grant.grantedBy }}</td>
+                    <td class="action">
+                      @if (grant.manageable) {
+                        <button type="button" class="button danger" [attr.aria-label]="(removing() === grant.id ? 'Confirm removing ' : 'Remove ') + grant.email + ' from ' + grant.namespace" (click)="remove(grant)" (blur)="removing.set(null)">
+                          {{ removing() === grant.id ? 'Remove now?' : 'Remove' }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</app-shell>
