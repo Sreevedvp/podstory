@@ -27,10 +27,20 @@ import {
   type Target,
   type TextStyle,
 } from '@podstory/core';
-import { LogStream, type StreamStatus } from './log-stream';
+import { LogStream, sourceOf, type StreamStatus } from './log-stream';
+
+interface Source {
+  readonly key: string;
+  /** The shortest name that tells it apart from the others. */
+  readonly label: string;
+  readonly title: string;
+  readonly color: string;
+  readonly stopped: string;
+}
 
 interface LineRow {
   readonly kind: 'line';
+  readonly source: string;
   readonly seq: number;
   readonly index: number;
   readonly time: Date | null;
@@ -42,6 +52,7 @@ interface LineRow {
 
 interface GapRow {
   readonly kind: 'gap';
+  readonly source: string;
   readonly seq: number;
   readonly index: number;
   readonly skipped: number;
@@ -49,6 +60,7 @@ interface GapRow {
 
 /** Rows drawn above and below the visible part. */
 const OVERSCAN = 10;
+const SOURCE_COLORS = 8;
 let nextViewerId = 0;
 
 @Component({
@@ -56,11 +68,17 @@ let nextViewerId = 0;
   imports: [DatePipe, DecimalPipe],
   templateUrl: './log-viewer.html',
   styleUrl: './log-viewer.css',
-  host: { '[style.--ps-row-height.px]': 'rowHeight()' },
+  host: {
+    '[style.--ps-row-height.px]': 'rowHeight()',
+    '[style.--_source-width.ch]': 'sourceWidth()',
+  },
 })
 export class LogViewer {
-  /** What to read. Changing it clears the view and opens another stream. */
-  readonly target = input.required<Target | null>();
+  /**
+   * What to read. Several targets are merged into one log in order of time, and
+   * each line says where it came from. Changing this clears the view.
+   */
+  readonly target = input.required<Target | readonly Target[] | null>();
   /** Existing lines to load first. */
   readonly tail = input(200);
   /** Reads the previous run of the container instead of the current one. */
@@ -97,15 +115,19 @@ export class LogViewer {
   /** The scroll position this component set last, as the browser stored it. */
   private ownScrollTop = 0;
 
-  private readonly request = computed(
+  private readonly targets = computed<readonly Target[]>(() => {
+    const target = this.target();
+    if (!target) return [];
+    return 'pod' in target ? [target] : target;
+  });
+  private readonly requests = computed(
     () => {
-      const target = this.target();
       const since = this.since();
-      return target && {
+      return this.targets().map((target) => ({
         target,
         previous: this.previous(),
         ...(since ? { since } : { tail: this.tail() }),
-      };
+      }));
     },
     // Hosts often rebuild the target object. Only a real change opens a stream.
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
@@ -115,6 +137,34 @@ export class LogViewer {
     regex: this.regex(),
     caseSensitive: this.caseSensitive(),
   }));
+
+  /** Empty for a single target, which needs no labels. */
+  protected readonly sources = computed<ReadonlyMap<string, Source>>(() => {
+    const targets = this.targets();
+    if (targets.length < 2) return new Map();
+    const labels = shortLabels(targets);
+    const outcomes = this.stream.outcomes();
+    return new Map(
+      targets.map((target, i) => {
+        const key = sourceOf(target);
+        const outcome = outcomes.get(key);
+        return [
+          key,
+          {
+            key,
+            label: labels[i] ?? target.pod,
+            title: [target.pod, target.container].filter(Boolean).join(' / '),
+            color: `var(--ps-source-${i % SOURCE_COLORS})`,
+            stopped: outcome ? describe(outcome) : '',
+          },
+        ];
+      }),
+    );
+  });
+
+  protected readonly sourceWidth = computed(() =>
+    Math.min(24, Math.max(0, ...[...this.sources().values()].map((source) => source.label.length))),
+  );
 
   protected readonly validQuery = computed(() => isValidQuery(this.search()));
   protected readonly total = computed(() => {
@@ -155,10 +205,13 @@ export class LogViewer {
     const matcher = store.activeMatcher;
     return store.slice(first, first + this.rowCount()).map((entry, i) => {
       const index = first + i;
-      if (entry.kind === 'gap') return { kind: 'gap', seq: entry.seq, index, skipped: entry.skipped };
+      if (entry.kind === 'gap') {
+        return { kind: 'gap', source: entry.source, seq: entry.seq, index, skipped: entry.skipped };
+      }
       const time = entry.ts ? new Date(entry.ts) : null;
       return {
         kind: 'line',
+        source: entry.source,
         seq: entry.seq,
         index,
         ts: entry.ts,
@@ -182,12 +235,12 @@ export class LogViewer {
 
   constructor() {
     effect(() => {
-      const request = this.request();
+      const requests = this.requests();
       untracked(() => {
         this.activeSeq.set(null);
         this.firstSeq = 0;
-        if (request) {
-          this.stream.open(request);
+        if (requests.length > 0) {
+          this.stream.open(...requests);
         } else {
           this.stream.stop();
           this.stream.update((store) => store.clear());
@@ -363,6 +416,25 @@ export class LogViewer {
       align === 'center' ? rowTop - (view - height) / 2 : rowTop < top ? rowTop : rowTop + height - view;
     this.scrollTop.set(Math.min(this.maxScroll(), Math.max(0, wanted)));
   }
+}
+
+/** Drops what all pod names share, so api-7d9-abcde and api-7d9-fghij differ at a glance. */
+function shortLabels(targets: readonly Target[]): string[] {
+  const pods = [...new Set(targets.map((target) => target.pod))];
+  const containers = new Set(targets.map((target) => target.container ?? ''));
+  let shared = 0;
+  if (pods.length > 1) {
+    const words = pods.map((pod) => pod.split('-'));
+    const fewest = Math.min(...words.map((list) => list.length));
+    let same = 0;
+    while (same < fewest - 1 && words.every((list) => list[same] === words[0]?.[same])) same++;
+    shared = (words[0] ?? []).slice(0, same).join('-').length + (same > 0 ? 1 : 0);
+  }
+  return targets.map((target) => {
+    if (pods.length === 1) return target.container ?? target.pod;
+    const pod = target.pod.slice(shared);
+    return containers.size > 1 && target.container ? `${pod}/${target.container}` : pod;
+  });
 }
 
 function runsOf(entry: LineEntry, format: LogFormat): StyledText[] {

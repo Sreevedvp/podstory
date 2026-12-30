@@ -7,12 +7,15 @@ export const DEFAULT_CAPACITY = 10_000;
 
 export interface LineEntry extends ParsedLine {
   readonly kind: 'line';
+  /** Which stream the line came from, if the store holds several. */
+  readonly source: string;
   /** Grows by one per entry and never repeats, so it works as a tracking key. */
   readonly seq: number;
 }
 
 export interface GapEntry {
   readonly kind: 'gap';
+  readonly source: string;
   readonly seq: number;
   readonly skipped: number;
 }
@@ -25,8 +28,14 @@ export interface LogStoreOptions {
   readonly capacity?: number;
 }
 
+interface Waiting {
+  readonly source: string;
+  readonly line?: WireLine;
+  readonly skipped?: number;
+}
+
 /**
- * Holds the newest lines of one stream.
+ * Holds the newest lines of one stream, or of several streams together.
  *
  * Incoming data waits in a queue until flush, so a UI can take everything that
  * arrived since its last frame in one step. The queue is as bounded as the
@@ -34,7 +43,7 @@ export interface LogStoreOptions {
  */
 export class LogStore {
   private readonly entries: RingBuffer<LogEntry>;
-  private readonly queue: RingBuffer<WireLine | { readonly skipped: number }>;
+  private readonly queue: RingBuffer<Waiting>;
   private nextSeq = 0;
   private evictedCount = 0;
   private matcher: Matcher | null = null;
@@ -74,23 +83,25 @@ export class LogStore {
     return this.matches.length - this.matchHead;
   }
 
-  enqueueLines(lines: readonly WireLine[]): void {
-    for (const line of lines) if (this.queue.push(line)) this.evictedCount++;
+  enqueueLines(lines: readonly WireLine[], source = ''): void {
+    for (const line of lines) if (this.queue.push({ line, source })) this.evictedCount++;
   }
 
-  enqueueGap(skipped: number): void {
-    if (skipped > 0 && this.queue.push({ skipped })) this.evictedCount++;
+  enqueueGap(skipped: number, source = ''): void {
+    if (skipped > 0 && this.queue.push({ skipped, source })) this.evictedCount++;
   }
 
-  /** Moves waiting entries into the buffer. Returns false if there were none. */
+  /**
+   * Moves waiting entries into the buffer. Returns false if there were none.
+   * Lines of different sources that wait together are put in order of time.
+   */
   flush(): boolean {
     if (this.queue.length === 0) return false;
-    for (const item of this.queue) {
+    for (const { line, skipped = 0, source } of inOrderOfTime([...this.queue])) {
       const seq = this.nextSeq++;
-      const entry: LogEntry =
-        'skipped' in item
-          ? { kind: 'gap', seq, skipped: item.skipped }
-          : { kind: 'line', seq, ...parseLine(item) };
+      const entry: LogEntry = line
+        ? { kind: 'line', seq, source, ...parseLine(line) }
+        : { kind: 'gap', seq, source, skipped };
       const evicted = this.entries.push(entry);
       if (evicted) {
         this.evictedCount++;
@@ -194,6 +205,27 @@ export class LogStore {
   private isMatch(entry: LogEntry, matcher: Matcher): boolean {
     return entry.kind === 'line' && matcher.test(this.textOf(entry));
   }
+}
+
+/**
+ * Merges the sources without changing the order inside any of them, even where
+ * a source's own timestamps go backwards or are missing.
+ */
+function inOrderOfTime(items: Waiting[]): Waiting[] {
+  const first = items[0]?.source;
+  if (items.every((item) => item.source === first)) return items;
+  const latest = new Map<string, string>();
+  const keyed = items.map((item) => {
+    // Times are in UTC, so without the Z they sort as text at any precision.
+    const own = item.line?.ts.replace(/Z$/, '') ?? '';
+    const before = latest.get(item.source) ?? '';
+    const key = own > before ? own : before;
+    latest.set(item.source, key);
+    return { item, key };
+  });
+  // Sorting keeps the order of equal keys.
+  keyed.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return keyed.map(({ item }) => item);
 }
 
 export type { LogLevel };

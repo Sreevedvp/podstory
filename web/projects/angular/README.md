@@ -65,7 +65,7 @@ providePodStory({
 
 | Name | Kind | Default | Purpose |
 | --- | --- | --- | --- |
-| `target` | input, required | | `{ namespace, pod, container? }`, or `null` for none |
+| `target` | input, required | | `{ namespace, pod, container? }`, a list of them to merge, or `null` for none |
 | `tail` | input | `200` | Existing lines to load first |
 | `since` | input | | Start at this RFC 3339 time instead of using `tail` |
 | `previous` | input | `false` | Read the previous run of the container |
@@ -80,6 +80,19 @@ providePodStory({
 
 Each viewer keeps the newest 10,000 lines. Change that with `capacity` in
 `providePodStory`.
+
+## Several containers in one log
+
+Give `target` a list, and the viewer merges the logs in order of time. Each line
+gets a colored label with the part of the pod name that differs. Set
+`--ps-source-0` to `--ps-source-7` on `ps-log-viewer` to change the colors.
+
+```html
+<ps-log-viewer [target]="[podA, podB, podC]" />
+```
+
+Lines that arrive much later than others, for example after a reconnect, are
+added at the end and not moved back in time.
 
 ## Keyboard
 

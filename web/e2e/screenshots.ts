@@ -12,7 +12,13 @@ const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 } as
 
 async function openLog(page: Page, container = 'api') {
   await page.goto(`${url}/logs?ns=payments`);
-  await page.getByRole('link', { name: container, exact: true }).first().click();
+  await page.locator('.container').getByRole('button', { name: container, exact: true }).first().click();
+  await page.locator('ps-log-viewer .row').nth(20).waitFor();
+}
+
+async function openAll(page: Page) {
+  await page.goto(`${url}/logs?ns=payments`);
+  await page.getByRole('button', { name: 'Open all api pods' }).click();
   await page.locator('ps-log-viewer .row').nth(20).waitFor();
 }
 
@@ -31,6 +37,13 @@ const shots: Shot[] = [
   ['04-line-details', { ...desktop, colorScheme: 'dark' }, async (page) => {
     await openLog(page);
     await page.locator('ps-log-viewer .row', { hasText: 'payment accepted' }).nth(8).click();
+  }],
+  ['04-many-pods-together-light', { ...desktop, colorScheme: 'light' }, (page) => openAll(page)],
+  ['04-many-pods-together-dark', { ...desktop, colorScheme: 'dark' }, (page) => openAll(page)],
+  ['04-many-pods-side-by-side', { ...desktop, colorScheme: 'light' }, async (page) => {
+    await openAll(page);
+    await page.getByRole('button', { name: 'Side by side' }).click();
+    await page.locator('ps-log-viewer .row').nth(30).waitFor();
   }],
   ['04-pick-a-container', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs?ns=payments`)],
 ];

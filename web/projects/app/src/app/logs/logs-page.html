@@ -1,82 +1,95 @@
-<aside aria-label="Pods">
-  @if (namespaces.error(); as error) {
-    <p class="notice" role="alert">{{ errorText(error) }}</p>
-  } @else if (namespaces.hasValue()) {
-    @if (namespaces.value().length === 0) {
-      <div class="empty">
-        <h2>No namespaces yet</h2>
-        <p>Ask the owner of a namespace, or an admin, to give you access.</p>
-      </div>
-    }
-    @for (item of namespaces.value(); track item.name) {
-      <section class="namespace" [class.open]="item.name === namespace()?.name">
-        <h2>
-          <a [routerLink]="[]" [queryParams]="{ ns: item.name }" [attr.aria-current]="item.name === namespace()?.name || null">{{ item.name }}</a>
-        </h2>
-        <app-time-left [expiresAt]="item.expiresAt" />
-        @if (item.name === namespace()?.name) {
-          @if (containers.error(); as error) {
-            <p class="notice" role="alert">{{ errorText(error) }}</p>
-          }
-          @if (pods().length > 6) {
-            <input #filter type="search" class="filter" placeholder="Filter pods" aria-label="Filter pods" [value]="podFilter()" (input)="podFilter.set(filter.value)" />
-          }
-          <ul>
-            @for (pod of shownPods(); track pod.name) {
-              <li>
-                <div class="pod" [title]="pod.name">
-                  <span class="pod-name">{{ pod.stem }}<span class="suffix">{{ pod.suffix }}</span></span>
-                  @if (pod.trouble) {
-                    <span class="trouble">{{ pod.trouble }}</span>
-                  }
-                </div>
-                <div class="where">
-                  {{ pod.node ? 'on ' + pod.node : 'not on a node yet' }}@if (pod.restarts) {, {{ pod.restarts }} {{ pod.restarts === 1 ? 'restart' : 'restarts' }}}
-                </div>
-                <div class="containers">
-                  @for (c of pod.containers; track c.container) {
-                    <a
-                      class="container"
-                      [routerLink]="[]"
-                      [queryParams]="{ ns: c.namespace, pod: c.pod, container: c.container }"
-                      [attr.data-state]="c.state"
-                      [attr.aria-current]="isCurrent(c) || null"
-                      [title]="c.reason || c.state"
-                    >{{ c.container }}</a>
-                  }
-                </div>
-              </li>
-            } @empty {
-              @if (containers.hasValue()) {
-                <li class="none">{{ pods().length ? 'No pod matches the filter.' : 'No pods are running here.' }}</li>
-              }
+<app-shell>
+  <div side class="namespaces">
+    @if (namespaces.error(); as error) {
+      <p class="notice" role="alert">{{ errorText(error) }}</p>
+    } @else if (namespaces.hasValue()) {
+      <h2>Namespaces</h2>
+      @for (item of namespaces.value(); track item.name) {
+        <section>
+          <a class="namespace" [routerLink]="[]" [queryParams]="{ ns: item.name }" [attr.aria-current]="item.name === namespace()?.name || null">
+            {{ item.name }}
+            <app-time-left [expiresAt]="item.expiresAt" />
+          </a>
+          @if (item.name === namespace()?.name) {
+            @if (containers.error(); as error) {
+              <p class="notice" role="alert">{{ errorText(error) }}</p>
             }
-          </ul>
-        }
-      </section>
+            @if (containers.hasValue()) {
+              <app-pod-tree [containers]="containers.value()" [selected]="selected()" (open)="show($event)" />
+            }
+          }
+        </section>
+      } @empty {
+        <p class="none">You have no namespaces yet.</p>
+      }
     }
-  }
-</aside>
+  </div>
 
-<div class="reader">
-  @if (target(); as target) {
-    <h1>{{ target.pod }}@if (target.container) {<span>{{ target.container }}</span>}</h1>
-    <ps-log-viewer [target]="target" [tail]="500" (lineSelected)="line.set($event)" />
-    @if (line(); as line) {
-      <section class="line" aria-label="Selected line">
-        <div><strong>{{ line.ts || 'No timestamp' }}</strong><button type="button" class="button" (click)="this.line.set(null)">Close</button></div>
-        <pre>{{ details(line) }}</pre>
-      </section>
-    }
-  } @else if (namespaces.hasValue() && namespaces.value().length > 0) {
+  @if (targets().length > 0) {
+    <div class="page">
+      <header>
+        <p class="path">{{ namespace()?.name }}</p>
+        @if (targets().length === 1) {
+          <h1>{{ targets()[0].pod }}</h1>
+          <dl>
+            <div><dt>Container</dt><dd>{{ targets()[0].container ?? 'The only one' }}</dd></div>
+            @if (facts(); as c) {
+              <div><dt>Status</dt><dd><span class="tag" [class]="healthOf(c)">{{ stateOf(c) }}</span></dd></div>
+              <div><dt>Node</dt><dd>{{ c.node ?? 'Not placed yet' }}</dd></div>
+              <div><dt>Restarts</dt><dd>{{ c.restarts }}</dd></div>
+            } @else if (containers.hasValue()) {
+              <div><dt>Status</dt><dd><span class="tag">Gone from the cluster</span></dd></div>
+            }
+          </dl>
+        } @else {
+          <div class="heading">
+            <h1>{{ targets().length }} containers</h1>
+            <div class="switch" role="group" aria-label="Layout">
+              <button type="button" [attr.aria-pressed]="!split()" (click)="setView(null)">Together</button>
+              <button type="button" [attr.aria-pressed]="split()" (click)="setView('split')">Side by side</button>
+            </div>
+          </div>
+          @if (selected().length > maxOpen) {
+            <p class="limit">Only the first {{ maxOpen }} are shown.</p>
+          }
+        }
+      </header>
+
+      @if (split()) {
+        <div class="grid">
+          @for (target of targets(); track keyOf(target)) {
+            <section class="pane" [attr.aria-label]="keyOf(target)">
+              <h2>
+                <span>{{ target.pod }}</span> {{ target.container }}
+                <button type="button" [attr.aria-label]="'Close ' + keyOf(target)" (click)="show(without(target))">×</button>
+              </h2>
+              <ps-log-viewer [target]="target" [tail]="200" (lineSelected)="line.set($event)" />
+            </section>
+          }
+        </div>
+      } @else {
+        <ps-log-viewer class="single" [target]="targets()" [tail]="targets().length > 1 ? 200 : 500" (lineSelected)="line.set($event)" />
+      }
+
+      @if (line(); as line) {
+        <section class="line" aria-label="Selected line">
+          <div><strong>{{ line.ts || 'No timestamp' }}</strong><button type="button" class="button" (click)="this.line.set(null)">Close</button></div>
+          <pre>{{ details(line) }}</pre>
+        </section>
+      }
+    </div>
+  } @else if (namespaces.hasValue()) {
     <div class="empty">
-      @if (namespace()) {
+      @if (namespaces.value().length === 0) {
+        <h1>No access yet</h1>
+        <p>Ask the owner of a namespace, or an admin, to give you access. It appears here as soon as they do.</p>
+      } @else if (namespace()) {
         <h1>Pick a container</h1>
-        <p>Its log opens here and keeps up as new lines arrive.</p>
+        <p>Click a name to read its log live. Tick several to read them together.</p>
       } @else {
         <h1>You cannot read {{ ns() }}</h1>
         <p>Your access may have ended. Pick another namespace, or ask its owner for access.</p>
       }
     </div>
   }
-</div>
+</app-shell>

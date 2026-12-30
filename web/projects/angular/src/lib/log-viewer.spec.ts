@@ -21,7 +21,7 @@ class ResizeObserverStub {
   />`,
 })
 class Host {
-  readonly target = signal<Target | null>({ namespace: 'payments', pod: 'api' });
+  readonly target = signal<Target | readonly Target[] | null>({ namespace: 'payments', pod: 'api' });
   readonly query = signal('');
   readonly follow = signal(true);
   readonly paused = signal(false);
@@ -87,6 +87,30 @@ describe('LogViewer', () => {
     const red = rows()[1].querySelector<HTMLElement>('.text span')!;
     expect(red.style.color).toBe('var(--ps-ansi-1)');
     expect(page.querySelector('.status')?.textContent).toContain('Live');
+  });
+
+  it('merges several containers in order of time and labels each line', async () => {
+    host.target.set([
+      { namespace: 'payments', pod: 'api-7d9-abcde', container: 'api' },
+      { namespace: 'payments', pod: 'api-7d9-fghij', container: 'api' },
+    ]);
+    await fixture.whenStable();
+    const [first, second] = sent.slice(-2).map((message) => message.id);
+    const line = (second: string, text: string) => ({ ts: `2026-12-30T15:30:${second}Z`, text });
+    say({ type: 'lines', id: first, lines: [line('01', 'one'), line('03', 'three')] });
+    say({ type: 'lines', id: second, lines: [line('02', 'two')] });
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await nextFrame();
+    expect(rows().map((row) => row.querySelector('.source')?.textContent)).toEqual(['abcde', 'fghij', 'abcde']);
+    expect(texts()).toEqual(['one', 'two', 'three']);
+
+    say({ type: 'end', id: first, reason: 'completed' });
+    await fixture.whenStable();
+    expect(page.querySelector('.sources li')?.textContent).toContain('End of log');
+    expect(page.querySelector('.status')?.textContent).toContain('Live');
+    say({ type: 'end', id: second, reason: 'completed' });
+    await fixture.whenStable();
+    expect(page.querySelector('.status')?.textContent).toContain('End of log');
   });
 
   it('never turns log text into HTML', async () => {

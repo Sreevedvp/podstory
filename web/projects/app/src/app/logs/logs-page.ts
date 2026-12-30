@@ -1,37 +1,38 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { LogViewer } from '@podstory/angular';
-import type { LineEntry } from '@podstory/core';
+import type { LineEntry, Target } from '@podstory/core';
 import { errorText, reloadEvery, type Container, type Namespace } from '../shared/api';
+import { Shell } from '../shared/shell';
+import { PodTree } from './pod-tree';
+import { healthOf, keyOf, stateOf } from './pods';
 import { TimeLeft } from './time-left';
 
-interface Pod {
-  readonly name: string;
-  /** The generated end of the name, shown quieter than the rest. */
-  readonly stem: string;
-  readonly suffix: string;
-  readonly node: string;
-  readonly restarts: number;
-  readonly trouble: string;
-  readonly containers: readonly Container[];
-}
+/** The server allows 20 streams for each tab. */
+const MAX_OPEN = 12;
 
 @Component({
   selector: 'app-logs-page',
-  imports: [LogViewer, RouterLink, TimeLeft],
+  imports: [LogViewer, PodTree, RouterLink, Shell, TimeLeft],
   templateUrl: './logs-page.html',
   styleUrl: './logs-page.css',
 })
 export class LogsPage {
-  // The address holds the selection, so a link opens the same log.
+  private readonly router = inject(Router);
+
+  // The address holds the selection, so a link opens the same logs.
   readonly ns = input<string>();
-  readonly pod = input<string>();
-  readonly container = input<string>();
+  /** One "pod/container" or several. */
+  readonly log = input<string | string[]>();
+  readonly view = input<string>();
 
   protected readonly errorText = errorText;
+  protected readonly healthOf = healthOf;
+  protected readonly stateOf = stateOf;
+  protected readonly keyOf = keyOf;
+  protected readonly maxOpen = MAX_OPEN;
   protected readonly line = signal<LineEntry | null>(null);
-  protected readonly podFilter = signal('');
 
   protected readonly namespaces = httpResource<Namespace[]>(() => '/api/namespaces');
   protected readonly namespace = computed(() => {
@@ -44,17 +45,28 @@ export class LogsPage {
     const name = this.namespace()?.name;
     return name ? `/api/namespaces/${encodeURIComponent(name)}/pods` : undefined;
   });
-  protected readonly pods = computed(() =>
-    this.containers.hasValue() ? groupByPod(this.containers.value()) : [],
-  );
-  protected readonly shownPods = computed(() => {
-    const filter = this.podFilter().trim().toLowerCase();
-    return this.pods().filter((pod) => pod.name.includes(filter));
+
+  protected readonly selected = computed<string[]>(() => {
+    const log = this.log();
+    return [...new Set(log === undefined ? [] : [log].flat())];
   });
-  /** What the address names, even if the pod has gone: its log may still open. */
-  protected readonly target = computed(() => {
-    const [namespace, pod, container] = [this.namespace()?.name, this.pod(), this.container()];
-    return namespace && pod ? { namespace, pod, ...(container ? { container } : {}) } : null;
+  /** What the address names, even if a pod has gone: its log may still open. */
+  protected readonly targets = computed<Target[]>(() => {
+    const namespace = this.namespace()?.name;
+    if (!namespace) return [];
+    return this.selected()
+      .slice(0, MAX_OPEN)
+      .map((key) => {
+        const [pod = '', container] = key.split('/');
+        return { namespace, pod, ...(container ? { container } : {}) };
+      });
+  });
+  protected readonly split = computed(() => this.view() === 'split' && this.targets().length > 1);
+  /** Facts about the one open container, if the cluster still knows it. */
+  protected readonly facts = computed(() => {
+    const [key, ...others] = this.selected();
+    if (!key || others.length > 0 || !this.containers.hasValue()) return undefined;
+    return this.containers.value().find((c) => keyOf(c) === key || c.pod === key);
   });
 
   constructor() {
@@ -62,32 +74,20 @@ export class LogsPage {
     reloadEvery(30_000, this.namespaces, computed(() => true));
   }
 
-  protected isCurrent(container: Container): boolean {
-    return container.pod === this.pod() && container.container === this.container();
+  protected show(log: string[]): void {
+    this.line.set(null);
+    void this.router.navigate([], { queryParams: { ns: this.namespace()?.name, log, view: this.view() } });
+  }
+
+  protected without(target: Target): string[] {
+    return this.selected().filter((key) => key !== keyOf(target));
+  }
+
+  protected setView(view: 'split' | null): void {
+    void this.router.navigate([], { queryParams: { view }, queryParamsHandling: 'merge' });
   }
 
   protected details(line: LineEntry): string {
     return line.json ? JSON.stringify(JSON.parse(line.plain), null, 2) : line.plain;
   }
-}
-
-function groupByPod(containers: readonly Container[]): Pod[] {
-  const groups = Map.groupBy(containers, (c) => c.pod);
-  return [...groups].map(([name, list]) => {
-    const suffix = /(-[a-z0-9]{8,10})?-[a-z0-9]{5}$/.exec(name)?.[0] ?? '';
-    return {
-      name,
-      stem: name.slice(0, name.length - suffix.length),
-      suffix,
-      node: list[0]?.node ?? '',
-      restarts: list.reduce((sum, c) => sum + c.restarts, 0),
-      trouble: list.find((c) => isTrouble(c))?.reason ?? '',
-      containers: list,
-    };
-  });
-}
-
-function isTrouble(c: Container): boolean {
-  if (c.state === 'running') return false;
-  return !['Completed', 'ContainerCreating', 'PodInitializing', undefined].includes(c.reason);
 }

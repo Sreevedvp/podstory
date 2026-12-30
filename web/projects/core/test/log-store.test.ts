@@ -68,6 +68,20 @@ describe('LogStore', () => {
     expect(store.matchCount).toBe(1);
   });
 
+  it('merges sources by time and keeps the order inside each one', () => {
+    const store = new LogStore();
+    const at = (ts: string, text: string) => ({ ts: ts && `2026-12-30T15:30:${ts}Z`, text });
+    store.enqueueLines([at('01', 'a1'), at('03.5', 'a2'), at('02', 'a3 late clock'), at('', 'a4 no time')], 'a');
+    store.enqueueGap(5, 'b');
+    store.enqueueLines([at('02', 'b1'), at('03.25', 'b2'), at('04', 'b3')], 'b');
+    store.flush();
+    const entries = store.slice(0, 99);
+    expect(entries.map((e) => (e.kind === 'gap' ? 'gap' : e.plain))).toEqual([
+      'gap', 'a1', 'b1', 'b2', 'a2', 'a3 late clock', 'a4 no time', 'b3',
+    ]);
+    expect(entries[2]?.source).toBe('b');
+  });
+
   it('keeps gaps in their place', () => {
     const store = new LogStore();
     store.enqueueLines(lines(0, 1));

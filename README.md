@@ -5,6 +5,10 @@ access.
 
 ![Live logs from a pod](docs/screenshots/04-live-logs-light.png)
 
+Tick several pods to read them in one log, in order of time, or side by side.
+
+![Two pods merged into one log](docs/screenshots/04-many-pods-together-dark.png)
+
 PodStory is a set of reusable packages with a finished app on top.
 
 > **Work in progress.** Login, grants and the crash story are still being built.
