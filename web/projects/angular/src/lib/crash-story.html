@@ -1,0 +1,35 @@
+<section class="verdict" [attr.data-certainty]="story().cause.certainty">
+  <p class="certainty">{{ certainty() }}</p>
+  <h2>{{ story().cause.title }}</h2>
+  <p class="detail">{{ story().cause.detail }}</p>
+  <dl>
+    @for (item of story().cause.evidence; track $index) {
+      <div><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+    }
+  </dl>
+</section>
+
+<section>
+  <h3>{{ logTitle() }}</h3>
+  <ps-log-lines [excerpt]="story().log" />
+</section>
+
+<section>
+  <h3>Events</h3>
+  @if (story().events.length > 0) {
+    <ol>
+      @for (event of story().events; track $index) {
+        <li [class.warning]="event.type === 'Warning'">
+          <time [title]="event.lastSeen">{{ event.lastSeen | date: 'HH:mm:ss' }}</time>
+          <div>
+            <strong>{{ event.reason }}</strong>
+            @if (event.count > 1) {<span class="count">{{ event.count | number }} times</span>}
+            <p>{{ event.message }}</p>
+          </div>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="note">{{ story().eventsNote }}</p>
+  }
+</section>

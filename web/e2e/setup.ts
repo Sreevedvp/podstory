@@ -11,6 +11,7 @@ setup('people and access', async ({ browser }) => {
     if (user === 'adam') {
       await giveAccess(page, 'olivia', 'payments', 'owner');
       await giveAccess(page, 'alice', 'payments', 'viewer', 4 * 3600);
+      await giveAccess(page, 'alice', 'incidents', 'viewer', 2 * 3600);
       await giveAccess(page, 'bob', 'orders', 'viewer', 24 * 3600);
     }
     await context.close();

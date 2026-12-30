@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { effect, type Signal } from '@angular/core';
+import type { ClusterEvent, CrashStoryData, LogExcerpt } from '@podstory/core';
 
 export interface Namespace {
   readonly name: string;
@@ -17,6 +18,23 @@ export interface Container {
   readonly reason?: string;
   readonly ready: boolean;
   readonly restarts: number;
+  readonly lastExit?: string;
+}
+
+export interface Preset {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly action: 'story' | 'start' | 'logs' | 'pods' | 'events';
+  readonly needsPod: boolean;
+}
+
+/** The answer to a preset, in the field that fits its action. */
+export interface PresetResult {
+  readonly story?: CrashStoryData;
+  readonly log?: LogExcerpt;
+  readonly pods?: readonly Container[];
+  readonly events?: readonly ClusterEvent[];
 }
 
 export interface Grant {

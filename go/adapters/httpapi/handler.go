@@ -58,6 +58,9 @@ func New(engine *core.Engine, auth Authenticator, options Options) *Handler {
 	h := &Handler{engine: engine, auth: auth, options: options, mux: http.NewServeMux()}
 	h.mux.HandleFunc("GET /namespaces", h.signedIn(h.namespaces))
 	h.mux.HandleFunc("GET /namespaces/{ns}/pods", h.signedIn(h.pods))
+	h.mux.HandleFunc("GET /namespaces/{ns}/pods/{pod}/story", h.signedIn(h.story))
+	h.mux.HandleFunc("GET /presets", h.signedIn(h.presets))
+	h.mux.HandleFunc("GET /namespaces/{ns}/presets/{id}", h.signedIn(h.runPreset))
 	h.mux.HandleFunc("GET /stream", h.signedIn(h.stream))
 	return h
 }
@@ -85,6 +88,35 @@ func (h *Handler) namespaces(w http.ResponseWriter, r *http.Request, principal c
 func (h *Handler) pods(w http.ResponseWriter, r *http.Request, principal core.Principal) {
 	targets, err := h.engine.Targets(r.Context(), principal, r.PathValue("ns"))
 	h.answer(w, r, targets, err)
+}
+
+func (h *Handler) story(w http.ResponseWriter, r *http.Request, principal core.Principal) {
+	target := core.Target{Namespace: r.PathValue("ns"), Pod: r.PathValue("pod"), Container: r.URL.Query().Get("container")}
+	story, err := h.engine.Story(r.Context(), principal, target)
+	h.answer(w, r, story, err)
+}
+
+type presetJSON struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Action      string `json:"action"`
+	NeedsPod    bool   `json:"needsPod"`
+}
+
+func (h *Handler) presets(w http.ResponseWriter, _ *http.Request, _ core.Principal) {
+	list := []presetJSON{}
+	for _, p := range h.engine.Presets() {
+		list = append(list, presetJSON{p.ID, p.Name, p.Description, string(p.Action), p.Action.NeedsPod()})
+	}
+	WriteJSON(w, http.StatusOK, list)
+}
+
+func (h *Handler) runPreset(w http.ResponseWriter, r *http.Request, principal core.Principal) {
+	query := r.URL.Query()
+	target := core.Target{Namespace: r.PathValue("ns"), Pod: query.Get("pod"), Container: query.Get("container")}
+	result, err := h.engine.RunPreset(r.Context(), principal, r.PathValue("id"), target)
+	h.answer(w, r, result, err)
 }
 
 func (h *Handler) answer(w http.ResponseWriter, r *http.Request, value any, err error) {

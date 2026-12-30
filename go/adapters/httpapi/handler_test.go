@@ -144,7 +144,9 @@ func waitClosed(t *testing.T, log *coretest.Log) {
 
 func TestREST(t *testing.T) {
 	w := start(t, Options{})
-	w.source.List = []core.TargetStatus{{Target: core.Target{Namespace: "payments", Pod: "api"}, State: "running"}}
+	w.source.List = []core.TargetStatus{{Target: core.Target{Namespace: "payments", Pod: "api"}, State: "running", Ready: true}}
+	w.source.Pods = map[string]core.PodSnapshot{"api": {Name: "api", Node: "x", Containers: []core.ContainerSnapshot{
+		{Name: "api", State: core.ContainerState{Kind: core.StateRunning}}}}}
 	for _, test := range []struct {
 		path, user string
 		status     int
@@ -159,6 +161,14 @@ func TestREST(t *testing.T) {
 		{"/namespaces/orders/pods", "alice", 403, `"forbidden"`},
 		{"/namespaces/payments/pods", "bob", 403, `"forbidden"`},
 		{"/namespaces/Not_Valid/pods", "alice", 400, `"bad_request"`},
+		{"/presets", "alice", 200, `"id":"why-did-it-crash"`},
+		{"/namespaces/payments/presets/unhealthy-pods", "alice", 200, `{"pods":[]}`},
+		{"/namespaces/payments/presets/unhealthy-pods", "bob", 403, `"forbidden"`},
+		{"/namespaces/payments/presets/nope", "alice", 400, `"bad_request"`},
+		{"/namespaces/payments/presets/why-did-it-crash", "alice", 400, `"bad_request"`},
+		{"/namespaces/payments/pods/api/story", "alice", 200, `"rule":"healthy"`},
+		{"/namespaces/payments/pods/api/story", "bob", 403, `"forbidden"`},
+		{"/namespaces/payments/pods/gone/story", "alice", 404, `"not_found"`},
 	} {
 		status, body := w.get(t, test.path, test.user)
 		if status != test.status || !strings.Contains(body, test.body) {

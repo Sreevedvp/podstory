@@ -27,12 +27,14 @@ type Config struct {
 	Source     LogSource
 	Authorizer Authorizer
 	Audit      AuditSink
-	// Redactor masks secrets. Nil leaves lines unchanged.
+	// Redactor masks secrets. Nil means DefaultRedactor. NoRedaction turns it off.
 	Redactor Redactor
 	Logger   *slog.Logger
 	// Namespaces, if set, are the only ones this engine serves. A grant for any
 	// other namespace has no effect.
 	Namespaces []string
+	// Presets are added to DefaultPresets.
+	Presets []Preset
 
 	// RecheckInterval is how often open streams confirm that access still holds.
 	RecheckInterval time.Duration
@@ -67,10 +69,14 @@ func New(config Config) (*Engine, error) {
 		return nil, errors.New("podstory: limits must not be negative")
 	}
 	if config.Redactor == nil {
-		config.Redactor = noRedactor{}
+		config.Redactor = DefaultRedactor()
 	}
 	if config.Logger == nil {
 		config.Logger = slog.New(slog.DiscardHandler)
+	}
+	config.Presets = append(DefaultPresets(), config.Presets...)
+	if err := checkPresets(config.Presets); err != nil {
+		return nil, err
 	}
 	setDefault(&config.RecheckInterval, defaultRecheckInterval)
 	setDefault(&config.CheckTimeout, defaultCheckTimeout)
@@ -86,10 +92,6 @@ func setDefault[T comparable](value *T, fallback T) {
 		*value = fallback
 	}
 }
-
-type noRedactor struct{}
-
-func (noRedactor) Redact(line []byte) []byte { return line }
 
 // Targets lists the containers of a namespace.
 func (e *Engine) Targets(ctx context.Context, principal Principal, namespace string) ([]TargetStatus, error) {

@@ -1,11 +1,25 @@
 # PodStory
 
-Read live Kubernetes logs for the namespaces you have been given, without kubectl
-access.
+Share Kubernetes logs without sharing the cluster.
 
-![Live logs from a pod](docs/screenshots/04-live-logs-light.png)
+Give someone the logs of one namespace for two hours instead of kubectl access.
+PodStory tells them why a pod died, with the evidence, and records who opened what.
 
-Tick several pods to read them in one log, in order of time, or side by side.
+![Why a container was killed](docs/screenshots/07-story-out-of-memory.png)
+
+- **Temporary access.** A grant covers one namespace and can end by itself. Open
+  logs close with it.
+- **Crash story.** One screen shows the cause, how certain it is, the exit code, the
+  last lines and the events.
+- **Audit.** Every opened log is recorded before the first line is sent.
+- **Live logs.** Several pods in one view, search, colors and JSON, at thousands of
+  lines a second.
+- **Reusable.** An Angular component and a Go module, with the app built on both.
+
+Tools such as Headlamp and Kubetail show logs well to people who have cluster
+access. PodStory is for the people who should not need it.
+
+> **Work in progress.** The Helm chart and the published packages are still to come.
 
 ![Two pods merged into one log](docs/screenshots/04-many-pods-together-dark.png)
 
@@ -29,6 +43,29 @@ Access belongs to one namespace and can end by itself, for example after two hou
 - People can be given access once they have signed in for the first time.
 - Removing an owner does not remove the access that this owner gave to others.
 
+## Why did it crash?
+
+The screen separates what Kubernetes confirmed from what PodStory suspects.
+
+| Evidence | Answer | Certainty |
+| --- | --- | --- |
+| `OOMKilled` | Killed for running out of memory | Confirmed |
+| `ErrImagePull`, `ImagePullBackOff` | The image could not be pulled | Confirmed |
+| `CreateContainerConfigError` | Configuration is missing or invalid | Confirmed |
+| `StartError`, `RunContainerError` | The command could not run | Confirmed |
+| `FailedScheduling` | No node could take the pod | Confirmed |
+| Evicted pod | The node removed the pod | Confirmed |
+| Failed liveness or startup check, then a restart | The health check caused the restart | Likely |
+| Non-zero exit code | The app exited with this code | Exit confirmed, cause unknown |
+| Exit code 137 without `OOMKilled` | The process was force-stopped | Cause unknown |
+
+`CrashLoopBackOff` is never the answer, because it only says that a container keeps
+failing. Kubernetes keeps logs only of the current and the previous run, and events
+often for about an hour. The screen says when something is gone.
+
+Common tokens and passwords are masked in logs, events and messages. This is best
+effort and will miss some. Access control is the real protection.
+
 ## Parts
 
 PodStory is a set of reusable packages with a finished app on top.
@@ -42,7 +79,7 @@ PodStory is a set of reusable packages with a finished app on top.
 | Go adapters | [`go/adapters`](go/adapters) | Kubernetes, REST and WebSocket, OpenID Connect login, PostgreSQL |
 | Server | [`go/cmd/podstory`](go/cmd/podstory) | The adapters put together |
 | TypeScript core | [`web/projects/core`](web/projects/core) | Parsing, buffering, search and reconnecting, with no framework |
-| Angular library | [`web/projects/angular`](web/projects/angular) | `ps-log-viewer` |
+| Angular library | [`web/projects/angular`](web/projects/angular) | `ps-log-viewer` and `ps-crash-story` |
 | App | [`web/projects/app`](web/projects/app) | The dashboard |
 
 ## Run it locally

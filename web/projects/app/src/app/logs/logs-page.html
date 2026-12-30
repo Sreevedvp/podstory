@@ -55,26 +55,60 @@
         }
       </header>
 
-      @if (split()) {
-        <div class="grid">
-          @for (target of targets(); track keyOf(target)) {
-            <section class="pane" [attr.aria-label]="keyOf(target)">
-              <h2>
-                <span>{{ target.pod }}</span> {{ target.container }}
-                <button type="button" [attr.aria-label]="'Close ' + keyOf(target)" (click)="show(without(target))">×</button>
-              </h2>
-              <ps-log-viewer [target]="target" [tail]="200" (lineSelected)="line.set($event)" />
-            </section>
+      @if (targets().length === 1 && podPresets().length > 0) {
+        <div ngTabs class="tabs">
+          <div ngTabList class="tab-list" aria-label="Views of this container" [selectedTab]="tab()" (selectedTabChange)="openTab($event)">
+            <button type="button" ngTab value="live">Live log</button>
+            @for (preset of podPresets(); track preset.id) {
+              <button type="button" ngTab [value]="preset.id" [title]="preset.description">{{ preset.name }}</button>
+            }
+          </div>
+          <div ngTabPanel value="live" class="panel"><ng-template ngTabContent><ng-container [ngTemplateOutlet]="live" /></ng-template></div>
+          @for (preset of podPresets(); track preset.id) {
+            <div ngTabPanel [value]="preset.id" class="panel answer">
+              <ng-template ngTabContent><app-preset-view [preset]="preset" [target]="targets()[0]" /></ng-template>
+            </div>
           }
         </div>
       } @else {
-        <ps-log-viewer class="single" [target]="targets()" [tail]="targets().length > 1 ? 200 : 500" (lineSelected)="line.set($event)" />
+        <ng-container [ngTemplateOutlet]="live" />
       }
 
-      @if (line(); as line) {
-        <section class="line" aria-label="Selected line">
-          <div><strong>{{ line.ts || 'No timestamp' }}</strong><button type="button" class="button" (click)="this.line.set(null)">Close</button></div>
-          <pre>{{ details(line) }}</pre>
+      <ng-template #live>
+        @if (split()) {
+          <div class="grid">
+            @for (target of targets(); track keyOf(target)) {
+              <section class="pane" [attr.aria-label]="keyOf(target)">
+                <h2>
+                  <span>{{ target.pod }}</span> {{ target.container }}
+                  <button type="button" [attr.aria-label]="'Close ' + keyOf(target)" (click)="show(without(target))">×</button>
+                </h2>
+                <ps-log-viewer [target]="target" [tail]="200" (lineSelected)="line.set($event)" />
+              </section>
+            }
+          </div>
+        } @else {
+          <ps-log-viewer class="single" [target]="targets()" [tail]="targets().length > 1 ? 200 : 500" (lineSelected)="line.set($event)" />
+        }
+
+        @if (line(); as line) {
+          <section class="line" aria-label="Selected line">
+            <div><strong>{{ line.ts || 'No timestamp' }}</strong><button type="button" class="button" (click)="this.line.set(null)">Close</button></div>
+            <pre>{{ details(line) }}</pre>
+          </section>
+        }
+      </ng-template>
+    </div>
+  } @else if (namespace(); as current) {
+    <div class="page">
+      <header>
+        <h1>{{ current.name }}</h1>
+        <p>Click a container to read its log live. Tick several to read them together.</p>
+      </header>
+      @for (preset of namespacePresets(); track preset.id) {
+        <section>
+          <h2>{{ preset.name }}</h2>
+          <app-preset-view [preset]="preset" [target]="{ namespace: current.name, pod: '' }" (openPod)="show([$event], 'why-did-it-crash')" />
         </section>
       }
     </div>
@@ -83,9 +117,6 @@
       @if (namespaces.value().length === 0) {
         <h1>No access yet</h1>
         <p>Ask the owner of a namespace, or an admin, to give you access. It appears here as soon as they do.</p>
-      } @else if (namespace()) {
-        <h1>Pick a container</h1>
-        <p>Click a name to read its log live. Tick several to read them together.</p>
       } @else {
         <h1>You cannot read {{ ns() }}</h1>
         <p>Your access may have ended. Pick another namespace, or ask its owner for access.</p>

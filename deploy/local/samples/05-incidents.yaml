@@ -1,0 +1,99 @@
+# One deliberately broken pod for each rule that finds a cause. The secrets in the
+# logs are invented and show the masking.
+apiVersion: v1
+kind: Namespace
+metadata: { name: incidents }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: out-of-memory, namespace: incidents }
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: report
+      image: busybox:1.37
+      command: ["sh", "-c", "echo 'INFO building the yearly report'; echo 'INFO loading 48 million rows into memory'; exec tail /dev/zero"]
+      resources: { limits: { memory: 24Mi } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: image-typo, namespace: incidents }
+spec:
+  containers:
+    - name: web
+      image: busybox:does-not-exist
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: missing-config, namespace: incidents }
+spec:
+  containers:
+    - name: web
+      image: busybox:1.37
+      command: ["sleep", "infinity"]
+      envFrom: [{ configMapRef: { name: web-settings } }]
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: no-room, namespace: incidents }
+spec:
+  containers:
+    - name: model
+      image: busybox:1.37
+      command: ["sleep", "infinity"]
+      resources: { requests: { memory: 900Gi } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: stuck-app, namespace: incidents }
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "echo 'INFO listening on :8080'; echo 'WARN  waiting for a database lock'; sleep infinity"]
+      livenessProbe:
+        exec: { command: ["sh", "-c", "echo 'no answer from :8080'; exit 1"] }
+        initialDelaySeconds: 3
+        periodSeconds: 3
+        failureThreshold: 2
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-password, namespace: incidents }
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: orders
+      image: busybox:1.37
+      command:
+        - sh
+        - -c
+        - |
+          echo '{"level":"info","msg":"starting","version":"4.2.0"}'
+          echo '{"level":"info","msg":"connecting","url":"postgres://orders:Winter-2026@db:5432/orders"}'
+          echo '{"level":"info","msg":"using settings","db_password":"Winter-2026","pool":10}'
+          sleep 1
+          echo '{"level":"error","msg":"password authentication failed for user orders"}'
+          printf '\033[31mFATAL\033[0m could not start: no database\n'
+          exit 3
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: force-stopped, namespace: incidents }
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: worker
+      image: busybox:1.37
+      # Kubernetes turns $$ into $, so the shell sees $$, its own process ID.
+      command: ["sh", "-c", "echo 'INFO processing batch 7'; sh -c 'kill -9 $$$$'; exit $?"]
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: wrong-command, namespace: incidents }
+spec:
+  containers:
+    - name: web
+      image: busybox:1.37
+      command: ["/app/serverr"]

@@ -184,7 +184,7 @@ func (s *Stream) read(body io.ReadCloser, follow bool) {
 	for {
 		raw, cut, err := readLine(reader, s.engine.config.MaxLineBytes+redactMargin)
 		if len(raw) > 0 || err == nil {
-			line, at := s.parse(raw, cut)
+			line, at := s.engine.parseLine(raw, cut)
 			if follow && (at.IsZero() || at.After(s.opened)) {
 				s.queue.pushDrop(line)
 			} else if !s.queue.pushWait(s.ctx, line) {
@@ -200,7 +200,8 @@ func (s *Stream) read(body io.ReadCloser, follow bool) {
 	}
 }
 
-func (s *Stream) parse(raw []byte, cut bool) (Line, time.Time) {
+// parseLine splits off the timestamp, masks secrets and applies the length limit.
+func (e *Engine) parseLine(raw []byte, cut bool) (Line, time.Time) {
 	var line Line
 	var at time.Time
 	if prefix, rest, found := bytes.Cut(raw, []byte(" ")); found || len(raw) <= len(time.RFC3339Nano) {
@@ -210,8 +211,8 @@ func (s *Stream) parse(raw []byte, cut bool) (Line, time.Time) {
 			raw = rest
 		}
 	}
-	text := s.engine.config.Redactor.Redact(bytes.TrimSuffix(raw, []byte("\r")))
-	if limit := s.engine.config.MaxLineBytes; len(text) > limit {
+	text := e.config.Redactor.Redact(bytes.TrimSuffix(raw, []byte("\r")))
+	if limit := e.config.MaxLineBytes; len(text) > limit {
 		text, cut = text[:limit], true
 	}
 	line.Text = strings.ToValidUTF8(string(text), "\uFFFD")
