@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 
 	"github.com/sreevedvp/podstory/go/core"
@@ -66,16 +65,4 @@ func loadConfig(env func(string) string) (config, error) {
 
 func fields(value string) []string {
 	return strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' })
-}
-
-// requireLoopback keeps the server on this computer until grants exist in phase 6.
-func requireLoopback(address string) error {
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		return err
-	}
-	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return errors.New("without grants, PodStory only listens on localhost")
-	}
-	return nil
 }

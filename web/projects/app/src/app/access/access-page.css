@@ -1,0 +1,14 @@
+:host { display: block; height: 100%; }
+form { padding: 16px 18px; border-radius: 8px; background: var(--side); }
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 10px; }
+label { display: grid; gap: 4px; color: var(--quiet); font-size: 13px; }
+.person { flex: 1 1 240px; }
+input, select { height: 34px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--page); color: var(--ink); font: 14px var(--sans); }
+.fields .button { height: 34px; }
+.error { margin-top: 8px; color: var(--red); }
+.hint { margin-top: 8px; color: var(--quiet); }
+.done { padding: 8px 12px; border-radius: 6px; background: var(--green-wash); color: var(--green); }
+.tag.owner { background: var(--blue-wash); color: var(--blue); }
+.time { min-width: 170px; }
+.action { width: 1%; text-align: right; white-space: nowrap; }
+.action .button { min-width: 104px; justify-content: center; }

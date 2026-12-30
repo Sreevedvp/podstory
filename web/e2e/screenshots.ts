@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
-import { signIn } from './users.ts';
+import { signIn, type User } from './users.ts';
 
 // Takes the pictures in docs/screenshots from a running server:
 //   PODSTORY_URL=http://127.0.0.1:8089 node e2e/screenshots.ts [name...]
@@ -23,7 +23,12 @@ async function openAll(page: Page) {
   await page.locator('ps-log-viewer .row').nth(20).waitFor();
 }
 
-type Shot = [name: string, options: object, steps: (page: Page) => Promise<unknown>];
+async function openPage(page: Page, path: string) {
+  await page.goto(`${url}/${path}`);
+  await page.locator('tbody tr').first().waitFor();
+}
+
+type Shot = [name: string, options: object, steps: (page: Page) => Promise<unknown>, user?: User];
 
 const signedOut: Shot[] = [
   ['05-sign-in-light', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/sign-in`)],
@@ -56,19 +61,37 @@ const shots: Shot[] = [
     await page.getByRole('button', { name: 'Side by side' }).click();
     await page.locator('ps-log-viewer .row').nth(30).waitFor();
   }],
+  ['06-access-owner-light', { ...desktop, colorScheme: 'light' }, (page) => openPage(page, 'access'), 'olivia'],
+  ['06-access-admin-dark', { ...desktop, colorScheme: 'dark' }, (page) => openPage(page, 'access'), 'adam'],
+  ['06-access-too-long', { ...desktop, colorScheme: 'light' }, async (page) => {
+    await openPage(page, 'access');
+    await page.getByLabel('Person').fill('bob@example.com');
+    await page.getByLabel('Lasts for').selectOption('No end');
+    await page.getByRole('button', { name: 'Give access' }).click();
+  }, 'olivia'],
+  ['06-audit-light', { ...desktop, colorScheme: 'light' }, (page) => openPage(page, 'audit'), 'adam'],
+  ['06-audit-dark', { ...desktop, colorScheme: 'dark' }, (page) => openPage(page, 'audit'), 'olivia'],
+  ['06-no-access', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs`), 'adam'],
   ['04-pick-a-container', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs?ns=payments`)],
 ];
 
 mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const first = await browser.newPage();
-await signIn(first, 'alice', `${url}/logs`);
-const storageState = await first.context().storageState();
-await first.close();
+const states = new Map<User, object>();
+for (const user of ['alice', 'olivia', 'adam'] satisfies User[]) {
+  const page = await browser.newPage();
+  await signIn(page, user, `${url}/logs`);
+  states.set(user, await page.context().storageState());
+  await page.close();
+}
 
 for (const [name, options, steps] of [
   ...signedOut,
-  ...shots.map(([name, options, steps]): Shot => [name, { storageState, ...options }, steps]),
+  ...shots.map(([name, options, steps, user = 'alice']): Shot => [
+    name,
+    { storageState: states.get(user), ...options },
+    steps,
+  ]),
 ]) {
   if (only.length > 0 && !only.some((part) => name.includes(part))) continue;
   const page = await browser.newPage(options);

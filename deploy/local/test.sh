@@ -48,6 +48,11 @@ curl --silent --fail --output /dev/null --retry 60 --retry-all-errors --retry-de
 (cd go/cmd/podstory && go build -o ../../../bin/podstory .)
 port=${PORT:-8089}
 source deploy/local/env.sh
+# Tests start with an empty database and leave the one for daily work alone.
+database() { docker compose -f deploy/local/compose.yaml exec -T postgres psql -qU podstory -c "$1"; }
+database "DROP DATABASE IF EXISTS podstory_e2e WITH (FORCE)" 2>/dev/null
+database "CREATE DATABASE podstory_e2e"
+export PODSTORY_DATABASE_URL="${PODSTORY_DATABASE_URL}_e2e"
 # The server uses its own restricted account, as it will inside the cluster.
 PODSTORY_ADDRESS="127.0.0.1:$port" PODSTORY_PUBLIC_URL="http://localhost:$port" \
   PODSTORY_KUBE_CONTEXT="$context" PODSTORY_KUBE_AS=system:serviceaccount:podstory:podstory \

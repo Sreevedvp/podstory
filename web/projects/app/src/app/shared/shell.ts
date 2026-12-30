@@ -17,6 +17,16 @@ import { Session } from './session';
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h8M2.5 9.5h11M2.5 12.5h5" /></svg>
           Logs
         </a>
+        <a routerLink="/access" routerLinkActive="current" ariaCurrentWhenActive="page">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="8" r="2.8" /><path d="M7.8 8h6M11.5 8v2.5" /></svg>
+          Access
+        </a>
+        @if (session.me()?.manages?.length) {
+          <a routerLink="/audit" routerLinkActive="current" ariaCurrentWhenActive="page">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3.2l2 1.3" /></svg>
+            Audit
+          </a>
+        }
       </nav>
       <div class="side"><ng-content select="[side]" /></div>
       @if (session.me(); as me) {

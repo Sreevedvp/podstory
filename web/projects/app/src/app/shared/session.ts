@@ -2,11 +2,14 @@ import { httpResource, type HttpErrorResponse, type HttpInterceptorFn } from '@a
 import { DOCUMENT, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
+import type { Namespace } from './api';
 
 export interface Me {
   readonly id: string;
   readonly email: string;
   readonly admin: boolean;
+  /** Namespaces in which this person may give access and read the audit list. */
+  readonly manages: readonly Namespace[];
   readonly csrfToken: string;
 }
 
@@ -25,6 +28,13 @@ export class Session {
     this.document.location.assign('/sign-in');
   }
 }
+
+/** Adds the token that the server wants with every change. */
+export const sendCsrfToken: HttpInterceptorFn = (request, next) => {
+  if (request.method === 'GET' || request.method === 'HEAD') return next(request);
+  const token = inject(Session).me()?.csrfToken ?? '';
+  return next(request.clone({ setHeaders: { 'X-CSRF-Token': token } }));
+};
 
 /** Sends people to the sign-in page when the server no longer knows them. */
 export const signInWhenNeeded: HttpInterceptorFn = (request, next) => {
