@@ -66,6 +66,10 @@ export class AuditPage {
     switch (entry.action) {
       case 'logs.open': return `Opened ${previous ? 'the previous log' : 'the log'} of ${place}`;
       case 'logs.open.denied': return `Was refused the log of ${place}`;
+      case 'story.open': return `Asked why ${place} stopped`;
+      case 'preset.run': return `Ran “${(entry.details['preset'] ?? '').replaceAll('-', ' ')}”${place ? ' for ' + place : ''}`;
+      case 'story.open.denied':
+      case 'preset.run.denied': return `Was refused an answer about ${place || entry.namespace}`;
       case 'grant.create': return `Made ${person} ${role === 'owner' ? 'an owner' : 'a viewer'}`;
       case 'grant.revoke': return `Removed ${person} as ${role === 'owner' ? 'an owner' : 'a viewer'}`;
       default: return [entry.action, place].filter(Boolean).join(' ');

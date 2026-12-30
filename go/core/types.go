@@ -68,6 +68,8 @@ type TargetStatus struct {
 	Reason   string `json:"reason,omitempty"`
 	Ready    bool   `json:"ready"`
 	Restarts int    `json:"restarts"`
+	// LastExit is when the previous run ended.
+	LastExit time.Time `json:"lastExit,omitzero"`
 }
 
 // StreamOptions selects which lines to read.
@@ -91,9 +93,13 @@ type AuditEvent struct {
 	Details   map[string]string
 }
 
-// LogSource finds containers and reads their logs.
+// LogSource finds containers, reads their logs and knows how they are doing.
 type LogSource interface {
 	Targets(ctx context.Context, namespace string) ([]TargetStatus, error)
+	// Inspect returns everything known about one pod, with its events.
+	Inspect(ctx context.Context, namespace, pod string) (PodSnapshot, error)
+	// Events returns the events of a namespace in any order.
+	Events(ctx context.Context, namespace string) ([]Event, error)
 	// Stream returns log lines separated by "\n". A line may start with an
 	// RFC 3339 timestamp and one space. Cancelling ctx must stop the request.
 	// It returns ErrNotFound if the container does not exist.

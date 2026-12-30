@@ -33,3 +33,16 @@ kind: RoleBinding
 metadata: { name: podstory-reader, namespace: orders }
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: podstory-reader }
 subjects: [{ kind: ServiceAccount, name: podstory, namespace: podstory }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: podstory-reader, namespace: incidents }
+rules:
+  - { apiGroups: [""], resources: [pods, events], verbs: [get, list] }
+  - { apiGroups: [""], resources: [pods/log], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: podstory-reader, namespace: incidents }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: podstory-reader }
+subjects: [{ kind: ServiceAccount, name: podstory, namespace: podstory }]

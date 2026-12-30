@@ -4,7 +4,10 @@ import { giveAccess, signIn } from './users';
 
 test('people see only the namespaces they were given', async ({ page }) => {
   await signIn(page, 'alice');
-  await expect(page.locator('a.namespace')).toHaveText([/payments\s+[34] h \d+ min of access left/]);
+  await expect(page.locator('a.namespace')).toHaveText([
+    /payments\s+[34] h \d+ min of access left/,
+    /incidents\s+[12] h \d+ min of access left/,
+  ]);
   expect((await page.request.get('/api/namespaces/payments/pods')).status()).toBe(200);
   expect((await page.request.get('/api/namespaces/orders/pods')).status()).toBe(403);
 

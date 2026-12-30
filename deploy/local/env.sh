@@ -1,6 +1,6 @@
 # Settings of the local server. Use with: source deploy/local/env.sh
 # These are the public passwords of deploy/local/compose.yaml, for this computer only.
-export PODSTORY_NAMESPACES=payments,orders
+export PODSTORY_NAMESPACES=payments,orders,incidents
 export PODSTORY_DATABASE_URL=postgres://podstory:podstory-local@127.0.0.1:5433/podstory
 export PODSTORY_OIDC_ISSUER=http://localhost:8180/realms/podstory
 export PODSTORY_OIDC_CLIENT_ID=podstory

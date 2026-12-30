@@ -1,15 +1,4 @@
-/* Override any --ps-* variable on ps-log-viewer or an element around it. */
 :host {
-  --_bg: var(--ps-background, light-dark(#ffffff, #14171c));
-  --_bar: var(--ps-bar-background, light-dark(#f4f5f7, #1b1f26));
-  --_text: var(--ps-text, light-dark(#1c2128, #d9dee5));
-  --_muted: var(--ps-muted, light-dark(#5b6573, #97a1af));
-  --_line: var(--ps-border, light-dark(#d8dce2, #2e343d));
-  --_accent: var(--ps-accent, light-dark(#1f5fbf, #7db0ff));
-  --_match: var(--ps-match, light-dark(#ffe08a, #6b5200));
-  --_warn: var(--ps-warn, light-dark(#a86400, #e5b454));
-  --_error: var(--ps-error, light-dark(#c0262d, #ff7b7b));
-
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -125,30 +114,3 @@ button[aria-pressed='true'] { border-color: var(--_accent); color: var(--_accent
 [data-status='live'] .dot { background: light-dark(#1d8a4a, #4fc47f); }
 [data-status='reconnecting'] .dot { background: var(--_warn); }
 :is([data-status='refused'], [data-status='ended']) .dot { background: var(--_error); }
-
-:host {
-  --ps-source-0: light-dark(#1f6fb8, #7ab8f5);
-  --ps-source-1: light-dark(#a8480f, #f0a36b);
-  --ps-source-2: light-dark(#2c7a4b, #74cf9a);
-  --ps-source-3: light-dark(#7a4bb5, #c3a0f0);
-  --ps-source-4: light-dark(#b0306a, #f290bb);
-  --ps-source-5: light-dark(#0d7480, #66cbd8);
-  --ps-source-6: light-dark(#7d6200, #dcc35c);
-  --ps-source-7: light-dark(#8a4a3a, #dfa394);
-  --ps-ansi-0: light-dark(#1c2128, #6b7480);
-  --ps-ansi-1: light-dark(#c0262d, #ff7b7b);
-  --ps-ansi-2: light-dark(#1a7a40, #5ccb8a);
-  --ps-ansi-3: light-dark(#8f5a00, #e5b454);
-  --ps-ansi-4: light-dark(#1f5fbf, #7db0ff);
-  --ps-ansi-5: light-dark(#8b3aa8, #d79bf0);
-  --ps-ansi-6: light-dark(#0b7285, #62c9d8);
-  --ps-ansi-7: light-dark(#5b6573, #c5ccd6);
-  --ps-ansi-8: light-dark(#6b7480, #97a1af);
-  --ps-ansi-9: light-dark(#d9363e, #ff9a9a);
-  --ps-ansi-10: light-dark(#218a4b, #82dda8);
-  --ps-ansi-11: light-dark(#a86400, #f3cd7e);
-  --ps-ansi-12: light-dark(#2f74dd, #a3c8ff);
-  --ps-ansi-13: light-dark(#a04cc0, #e6bdf7);
-  --ps-ansi-14: light-dark(#0d879c, #92dfe9);
-  --ps-ansi-15: light-dark(#1c2128, #ffffff);
-}

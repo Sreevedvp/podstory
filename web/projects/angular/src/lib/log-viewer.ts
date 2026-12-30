@@ -18,16 +18,14 @@ import {
 import {
   highlight,
   isValidQuery,
-  parseAnsi,
   type LineEntry,
   type LogFormat,
   type LogLevel,
   type Segment,
-  type StyledText,
   type Target,
-  type TextStyle,
 } from '@podstory/core';
 import { LogStream, sourceOf, type StreamStatus } from './log-stream';
+import { cssColor, runsOf } from './styled-text';
 
 interface Source {
   readonly key: string;
@@ -67,7 +65,7 @@ let nextViewerId = 0;
   selector: 'ps-log-viewer',
   imports: [DatePipe, DecimalPipe],
   templateUrl: './log-viewer.html',
-  styleUrl: './log-viewer.css',
+  styleUrls: ['./theme.css', './log-viewer.css'],
   host: {
     '[style.--ps-row-height.px]': 'rowHeight()',
     '[style.--_source-width.ch]': 'sourceWidth()',
@@ -101,6 +99,7 @@ export class LogViewer {
   readonly lineSelected = output<LineEntry>();
   readonly statusChange = output<StreamStatus>();
 
+  protected readonly color = cssColor;
   protected readonly stream = new LogStream();
   protected readonly id = `ps-log-${nextViewerId++}`;
   protected readonly regex = signal(false);
@@ -386,11 +385,6 @@ export class LogViewer {
     event.preventDefault();
   }
 
-  protected color(value: TextStyle['fg']): string | null {
-    if (value === undefined) return null;
-    return typeof value === 'number' ? `var(--ps-ansi-${value})` : value;
-  }
-
   private stopFollowing(): void {
     this.scrollTop.set(this.position());
     this.follow.set(false);
@@ -435,16 +429,6 @@ function shortLabels(targets: readonly Target[]): string[] {
     const pod = target.pod.slice(shared);
     return containers.size > 1 && target.container ? `${pod}/${target.container}` : pod;
   });
-}
-
-function runsOf(entry: LineEntry, format: LogFormat): StyledText[] {
-  if (format === 'raw' || !entry.json) return parseAnsi(entry.raw);
-  const { message } = entry.json;
-  const rest = entry.formatted.slice(message.length);
-  const runs: StyledText[] = [];
-  if (message) runs.push({ text: message, style: {} });
-  if (rest) runs.push({ text: rest, style: { dim: true } });
-  return runs;
 }
 
 function describe(status: StreamStatus): string {

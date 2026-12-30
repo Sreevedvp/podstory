@@ -23,6 +23,11 @@ async function openAll(page: Page) {
   await page.locator('ps-log-viewer .row').nth(20).waitFor();
 }
 
+async function openStory(page: Page, pod: string, container: string) {
+  await page.goto(`${url}/logs?ns=incidents&log=${pod}/${container}&ask=why-did-it-crash`);
+  await page.locator('ps-crash-story').waitFor();
+}
+
 async function openPage(page: Page, path: string) {
   await page.goto(`${url}/${path}`);
   await page.locator('tbody tr').first().waitFor();
@@ -72,6 +77,31 @@ const shots: Shot[] = [
   ['06-audit-light', { ...desktop, colorScheme: 'light' }, (page) => openPage(page, 'audit'), 'adam'],
   ['06-audit-dark', { ...desktop, colorScheme: 'dark' }, (page) => openPage(page, 'audit'), 'olivia'],
   ['06-no-access', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs`), 'adam'],
+  ...(
+    [
+      ['out-of-memory', 'report'],
+      ['stuck-app', 'app'],
+      ['bad-password', 'orders'],
+      ['image-typo', 'web'],
+      ['no-room', 'model'],
+    ] as const
+  ).map(
+    ([pod, container]): Shot => [
+      `07-story-${pod}`,
+      { ...desktop, colorScheme: 'light' },
+      (page) => openStory(page, pod, container),
+    ],
+  ),
+  ['07-story-dark', { ...desktop, colorScheme: 'dark' }, (page) => openStory(page, 'bad-password', 'orders')],
+  ['07-story-phone', { ...phone, colorScheme: 'light' }, (page) => openStory(page, 'out-of-memory', 'report')],
+  ['07-namespace-overview', { ...desktop, colorScheme: 'light' }, async (page) => {
+    await page.goto(`${url}/logs?ns=incidents`);
+    await page.locator('tbody tr').first().waitFor();
+  }],
+  ['07-masked-secrets', { ...desktop, colorScheme: 'dark' }, async (page) => {
+    await page.goto(`${url}/logs?ns=incidents&log=bad-password/orders&ask=logs-before-the-crash`);
+    await page.locator('ps-log-lines .row').first().waitFor();
+  }],
   ['04-pick-a-container', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs?ns=payments`)],
 ];
 

@@ -51,6 +51,10 @@ func podTargets(pod *corev1.Pod) []core.TargetStatus {
 			statuses[status.Name] = status
 		}
 	}
+	reason := pod.Status.Reason
+	if unschedulable(pod) != "" {
+		reason = corev1.PodReasonUnschedulable
+	}
 	var targets []core.TargetStatus
 	add := func(name string, init bool) {
 		target := core.TargetStatus{
@@ -58,12 +62,15 @@ func podTargets(pod *corev1.Pod) []core.TargetStatus {
 			Node:   pod.Spec.NodeName,
 			Init:   init,
 			State:  "waiting",
-			Reason: pod.Status.Reason,
+			Reason: reason,
 		}
 		if status, found := statuses[name]; found {
 			target.Ready = status.Ready
 			target.Restarts = int(status.RestartCount)
 			target.State, target.Reason = describe(status.State)
+			if last := status.LastTerminationState.Terminated; last != nil {
+				target.LastExit = last.FinishedAt.Time
+			}
 		}
 		targets = append(targets, target)
 	}

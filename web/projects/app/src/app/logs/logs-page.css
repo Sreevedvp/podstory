@@ -7,7 +7,18 @@
 .namespace[aria-current] { color: var(--ink); }
 .none { padding: 4px 8px; color: var(--quiet); }
 
-.page { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; padding: 22px 32px 20px; }
+.page { flex: 1; gap: 14px; min-height: 0; padding-bottom: 20px; }
+.page > section { margin-top: 14px; }
+
+.tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.tab-list { display: flex; flex: none; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--rule); }
+.tab-list button { flex: none; padding: 6px 10px 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--quiet); font: inherit; cursor: pointer; }
+.tab-list button:hover { color: var(--ink); }
+.tab-list button[aria-selected='true'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 500; }
+.panel { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding-top: 14px; }
+.panel[inert], .panel[hidden] { display: none; }
+.panel.answer { display: block; overflow: auto; padding-bottom: 20px; }
+.panel.answer[inert], .panel.answer[hidden] { display: none; }
 .path { color: var(--quiet); }
 h1 { overflow-wrap: anywhere; }
 dl { display: flex; flex-wrap: wrap; gap: 6px 36px; margin: 12px 0 0; }
@@ -38,7 +49,6 @@ ps-log-viewer { border: 1px solid var(--rule); border-radius: 8px; }
 .empty p { margin-top: 8px; color: var(--quiet); font-size: 16px; }
 
 @media (max-width: 760px) {
-  .page { padding: 14px 14px 12px; }
   h1 { font-size: 22px; }
   dl { gap: 4px 20px; }
 }

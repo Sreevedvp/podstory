@@ -1,6 +1,6 @@
 # @podstory/angular
 
-Angular components for live Kubernetes logs. Zoneless, signal-based, and usable
+Angular components for live Kubernetes logs and crash stories. Zoneless, signal-based, and usable
 in any Angular 22 application.
 
 ## Install
@@ -93,6 +93,24 @@ gets a colored label with the part of the pod name that differs. Set
 
 Lines that arrive much later than others, for example after a reconnect, are
 added at the end and not moved back in time.
+
+## ps-crash-story
+
+Shows the answer of `GET /namespaces/{ns}/pods/{pod}/story`: the cause, how certain
+it is, the evidence, the last lines and the events.
+
+```ts
+readonly story = httpResource<CrashStoryData>(() => '/podstory/namespaces/payments/pods/api-7d9/story');
+```
+
+```html
+@if (story.hasValue()) {
+  <ps-crash-story [story]="story.value()" />
+}
+```
+
+`CrashStoryData` comes from `@podstory/core`. `<ps-log-lines [excerpt]="...">` shows
+a finished piece of a log by itself.
 
 ## Keyboard
 

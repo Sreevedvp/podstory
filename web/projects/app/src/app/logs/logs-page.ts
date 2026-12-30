@@ -1,11 +1,14 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { LogViewer } from '@podstory/angular';
 import type { LineEntry, Target } from '@podstory/core';
-import { errorText, reloadEvery, type Container, type Namespace } from '../shared/api';
+import { errorText, reloadEvery, type Container, type Namespace, type Preset } from '../shared/api';
 import { Shell } from '../shared/shell';
 import { PodTree } from './pod-tree';
+import { PresetView } from './preset-view';
 import { healthOf, keyOf, stateOf } from './pods';
 import { TimeLeft } from './time-left';
 
@@ -14,7 +17,7 @@ const MAX_OPEN = 12;
 
 @Component({
   selector: 'app-logs-page',
-  imports: [LogViewer, PodTree, RouterLink, Shell, TimeLeft],
+  imports: [LogViewer, NgTemplateOutlet, PodTree, PresetView, RouterLink, Shell, Tab, TabContent, TabList, TabPanel, Tabs, TimeLeft],
   templateUrl: './logs-page.html',
   styleUrl: './logs-page.css',
 })
@@ -26,6 +29,8 @@ export class LogsPage {
   /** One "pod/container" or several. */
   readonly log = input<string | string[]>();
   readonly view = input<string>();
+  /** ID of the open preset, or absent for the live log. */
+  readonly ask = input<string>();
 
   protected readonly errorText = errorText;
   protected readonly healthOf = healthOf;
@@ -45,6 +50,14 @@ export class LogsPage {
     const name = this.namespace()?.name;
     return name ? `/api/namespaces/${encodeURIComponent(name)}/pods` : undefined;
   });
+
+  private readonly presets = httpResource<Preset[]>(() => '/api/presets');
+  private readonly allPresets = computed(() => (this.presets.hasValue() ? this.presets.value() : []));
+  protected readonly podPresets = computed(() => this.allPresets().filter((p) => p.needsPod));
+  protected readonly namespacePresets = computed(() => this.allPresets().filter((p) => !p.needsPod));
+  protected readonly tab = computed(() =>
+    this.podPresets().some((p) => p.id === this.ask()) ? this.ask()! : 'live',
+  );
 
   protected readonly selected = computed<string[]>(() => {
     const log = this.log();
@@ -74,13 +87,25 @@ export class LogsPage {
     reloadEvery(30_000, this.namespaces, computed(() => true));
   }
 
-  protected show(log: string[]): void {
+  protected show(log: string[], ask?: string): void {
     this.line.set(null);
-    void this.router.navigate([], { queryParams: { ns: this.namespace()?.name, log, view: this.view() } });
+    // Going through broken pods keeps the question that is open.
+    const question = ask ?? (log.length === 1 ? this.ask() : undefined);
+    void this.router.navigate([], {
+      queryParams: { ns: this.namespace()?.name, log, view: this.view(), ask: question },
+    });
   }
 
   protected without(target: Target): string[] {
     return this.selected().filter((key) => key !== keyOf(target));
+  }
+
+  protected openTab(id: string | undefined): void {
+    if (id === undefined || id === this.tab()) return;
+    void this.router.navigate([], {
+      queryParams: { ask: id === 'live' ? null : id },
+      queryParamsHandling: 'merge',
+    });
   }
 
   protected setView(view: 'split' | null): void {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/sreevedvp/podstory/go/core"
@@ -91,6 +92,12 @@ func (a *Audit) Record(_ context.Context, event core.AuditEvent) error {
 type Source struct {
 	// List is the answer of Targets.
 	List []core.TargetStatus
+	// Pods are the answers of Inspect, by pod name.
+	Pods map[string]core.PodSnapshot
+	// EventList is the answer of Events.
+	EventList []core.Event
+	// Text, if set, is the whole log of every stream that does not follow.
+	Text string
 	// Err, if set, is returned by every method.
 	Err error
 
@@ -128,6 +135,21 @@ func (s *Source) Targets(context.Context, string) ([]core.TargetStatus, error) {
 	return s.List, s.Err
 }
 
+func (s *Source) Inspect(_ context.Context, _, pod string) (core.PodSnapshot, error) {
+	if s.Err != nil {
+		return core.PodSnapshot{}, s.Err
+	}
+	snapshot, found := s.Pods[pod]
+	if !found {
+		return core.PodSnapshot{}, core.ErrNotFound
+	}
+	return snapshot, nil
+}
+
+func (s *Source) Events(context.Context, string) ([]core.Event, error) {
+	return s.EventList, s.Err
+}
+
 func (s *Source) Stream(_ context.Context, target core.Target, options core.StreamOptions) (io.ReadCloser, error) {
 	if s.Err != nil {
 		return nil, s.Err
@@ -137,6 +159,9 @@ func (s *Source) Stream(_ context.Context, target core.Target, options core.Stre
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.open = append(s.open, &Log{Target: target, Options: options, Closed: closed, writer: writer})
+	if s.Text != "" && !options.Follow {
+		return io.NopCloser(strings.NewReader(s.Text)), nil
+	}
 	return &body{PipeReader: reader, closed: closed}, nil
 }
 
