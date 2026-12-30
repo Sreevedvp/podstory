@@ -39,6 +39,11 @@ esac
 
 running=()
 finish() {
+  if [ $? -ne 0 ] && [ "$mode" = helm ]; then
+    echo "--- state of the installation"
+    kubectl get pods,pvc -n podstory -o wide || true
+    kubectl logs -n podstory -l app.kubernetes.io/instance=podstory --prefix --tail=20 || true
+  fi
   for process in ${running[@]+"${running[@]}"}; do kill "$process" 2>/dev/null || true; done
   [ -n "${KEEP:-}" ] || remove
 }
