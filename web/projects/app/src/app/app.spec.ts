@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -6,14 +6,15 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { providePodStory } from '@podstory/angular';
 import { fakeStreamTransport } from '@podstory/core/testing';
 import { routes } from './app.routes';
+import { signInWhenNeeded } from './shared/session';
 
 describe('Logs page', () => {
-  async function open(url: string) {
+  async function open(url: string, signedIn = true) {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([signInWhenNeeded])),
         provideHttpClientTesting(),
         providePodStory({ streamUrl: '/unused', transport: fakeStreamTransport({ linesPerSecond: 1 }) }),
       ],
@@ -25,7 +26,10 @@ describe('Logs page', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       harness.detectChanges();
     };
-    return { http, page, settle };
+    const me = http.expectOne('/api/me');
+    if (signedIn) me.flush({ id: '1', email: 'alice@example.com', admin: false, csrfToken: 't' });
+    else me.flush({}, { status: 401, statusText: 'x' });
+    return { http, page, settle, harness };
   }
 
   it('lists pods and opens the container named in the address', async () => {
@@ -71,6 +75,15 @@ describe('Logs page', () => {
     http.expectOne('/api/namespaces').flush([]);
     await settle();
     expect(page.textContent).toContain('Ask the owner of a namespace');
+  });
+
+  it('asks people to sign in, and remembers where they were', async () => {
+    const { http, settle, harness } = await open('/logs?ns=payments&log=api-1/api', false);
+    http.expectOne('/api/namespaces').flush({}, { status: 401, statusText: 'x' });
+    await settle();
+    await settle();
+    const link = harness.routeNativeElement!.querySelector('a')!.getAttribute('href')!;
+    expect(new URL(link, 'http://x').searchParams.get('return')).toBe('/logs?ns=payments&log=api-1%2Fapi');
   });
 
   it('shows the explanation of the server', async () => {

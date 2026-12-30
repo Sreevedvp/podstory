@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Session } from './session';
 
 /**
  * The frame around every page: a sidebar with the main navigation, and the page.
@@ -17,13 +18,24 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
           Logs
         </a>
       </nav>
-      <ng-content select="[side]" />
+      <div class="side"><ng-content select="[side]" /></div>
+      @if (session.me(); as me) {
+        <div class="account">
+          <span [title]="me.email">{{ me.email || 'Signed in' }}</span>
+          <button type="button" (click)="session.signOut()">Sign out</button>
+        </div>
+      }
     </aside>
     <main><ng-content /></main>
   `,
   styles: `
     :host { display: grid; grid-template-columns: 272px minmax(0, 1fr); height: 100%; }
-    aside { min-height: 0; overflow: auto; padding: 14px 8px 24px; background: var(--side); }
+    aside { display: flex; flex-direction: column; min-height: 0; padding: 14px 8px 8px; background: var(--side); }
+    .side { flex: 1; min-height: 0; overflow: auto; }
+    .account { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 13px; }
+    .account span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .account button { flex: none; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+    .account button:hover { background: var(--hover); color: var(--ink); }
     .name { display: block; padding: 4px 8px 12px; color: var(--ink); font-size: 15px; font-weight: 650; text-decoration: none; }
     nav { display: grid; gap: 1px; }
     nav a { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; color: var(--quiet); font-weight: 500; text-decoration: none; }
@@ -37,4 +49,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     }
   `,
 })
-export class Shell {}
+export class Shell {
+  protected readonly session = inject(Session);
+}

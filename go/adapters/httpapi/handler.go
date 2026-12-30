@@ -70,12 +70,7 @@ func (h *Handler) signedIn(next principalHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		principal, err := h.auth.Authenticate(r)
 		if err != nil {
-			if !errors.Is(err, ErrUnauthenticated) {
-				h.options.Logger.Error("could not check the login", "error", err)
-				WriteError(w, http.StatusServiceUnavailable, "unavailable", "Your login could not be checked. Try again in a moment.")
-				return
-			}
-			WriteError(w, http.StatusUnauthorized, "unauthenticated", "Sign in first.")
+			WriteAuthError(w, h.options.Logger, err)
 			return
 		}
 		next(w, r, principal)
@@ -127,4 +122,14 @@ func WriteJSON(w http.ResponseWriter, status int, value any) {
 // WriteError sends the error format that every route uses.
 func WriteError(w http.ResponseWriter, status int, code, message string) {
 	WriteJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
+}
+
+// WriteAuthError answers a request whose sender an Authenticator did not accept.
+func WriteAuthError(w http.ResponseWriter, logger *slog.Logger, err error) {
+	if errors.Is(err, ErrUnauthenticated) {
+		WriteError(w, http.StatusUnauthorized, "unauthenticated", "Sign in first.")
+		return
+	}
+	logger.Error("could not check the login", "error", err)
+	WriteError(w, http.StatusServiceUnavailable, "unavailable", "Your login could not be checked. Try again in a moment.")
 }

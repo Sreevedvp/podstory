@@ -12,8 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/sreevedvp/podstory/go/adapters/httpapi"
 	"github.com/sreevedvp/podstory/go/adapters/kube"
+	"github.com/sreevedvp/podstory/go/adapters/oidc"
+	"github.com/sreevedvp/podstory/go/adapters/postgres"
 	"github.com/sreevedvp/podstory/go/core"
 )
 
@@ -39,9 +40,29 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	store, err := postgres.Open(ctx, config.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	if err := store.SetAdmins(ctx, config.Issuer, config.AdminSubjects); err != nil {
+		return err
+	}
+	login, err := oidc.New(oidc.Config{
+		Issuer:        config.Issuer,
+		ClientID:      config.ClientID,
+		ClientSecret:  config.ClientSecret,
+		PublicURL:     config.PublicURL,
+		AdminSubjects: config.AdminSubjects,
+		Store:         store,
+		Logger:        logger,
+	})
+	if err != nil {
+		return err
+	}
 	engine, err := core.New(core.Config{
 		Source:     kube.NewSource(client),
-		Authorizer: localAccess{},
+		Authorizer: everyoneSignedIn{},
 		Audit:      logAudit{logger},
 		Logger:     logger,
 		Namespaces: config.Namespaces,
@@ -49,13 +70,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	mux := http.NewServeMux()
-	mux.Handle("/api/", http.StripPrefix("/api", httpapi.New(engine, localUser{}, httpapi.Options{Logger: logger})))
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	if config.WebDir != "" {
-		mux.Handle("/", webApp(config.WebDir))
-	}
-	return serve(ctx, logger, config.Address, securityHeaders(mux))
+	return serve(ctx, logger, config.Address, routes(config, logger, engine, login))
 }
 
 func serve(ctx context.Context, logger *slog.Logger, address string, handler http.Handler) error {
