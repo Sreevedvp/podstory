@@ -37,7 +37,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	store, err := postgres.Open(ctx, config.DatabaseURL)
+	store, err := openStore(ctx, logger, config.DatabaseURL)
 	if err != nil {
 		return err
 	}
@@ -68,6 +68,24 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return err
 	}
 	return serve(ctx, logger, config.Address, routes(config, logger, engine, login, store))
+}
+
+// openStore waits a little for the database, which often starts together with the
+// server.
+func openStore(ctx context.Context, logger *slog.Logger, url string) (*postgres.Store, error) {
+	deadline := time.Now().Add(time.Minute)
+	for {
+		store, err := postgres.Open(ctx, url)
+		if err == nil || time.Now().After(deadline) {
+			return store, err
+		}
+		logger.Info("waiting for the database", "error", err)
+		select {
+		case <-time.After(2 * time.Second):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func serve(ctx context.Context, logger *slog.Logger, address string, handler http.Handler) error {

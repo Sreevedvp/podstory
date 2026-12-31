@@ -1,0 +1,134 @@
+{{- $name := include "podstory.name" . }}
+{{- if and (not .Values.postgres.enabled) (not .Values.database.existingSecret) }}{{ fail "set database.existingSecret, or keep postgres.enabled" }}{{ end }}
+{{- if not .Values.oidc.existingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-oidc
+  labels: {{- include "podstory.labels" . | nindent 4 }}
+stringData:
+  client-secret: {{ required "set oidc.clientSecret or oidc.existingSecret" .Values.oidc.clientSecret | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "podstory.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "podstory.selector" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        {{- include "podstory.labels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+      annotations:
+        # New settings restart the server.
+        checksum/oidc: {{ toJson .Values.oidc | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: podstory
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - name: PODSTORY_PUBLIC_URL
+              value: {{ required "set publicURL to the address in the browser" .Values.publicURL | quote }}
+            - name: PODSTORY_NAMESPACES
+              value: {{ join "," .Values.namespaces | quote }}
+            - name: PODSTORY_ADMIN_SUBJECTS
+              value: {{ join "," .Values.admins | quote }}
+            - name: PODSTORY_OIDC_ISSUER
+              value: {{ required "set oidc.issuer" .Values.oidc.issuer | quote }}
+            - name: PODSTORY_OIDC_CLIENT_ID
+              value: {{ required "set oidc.clientID" .Values.oidc.clientID | quote }}
+            - name: PODSTORY_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.oidc.existingSecret | default (printf "%s-oidc" $name) }}, key: client-secret }
+            {{- if .Values.database.existingSecret }}
+            - name: PODSTORY_DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.database.existingSecret }}, key: url }
+            {{- else }}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ $name }}-postgres, key: password }
+            - name: PODSTORY_DATABASE_URL
+              value: "postgres://podstory:$(DATABASE_PASSWORD)@{{ $name }}-postgres:5432/podstory?sslmode=disable"
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "podstory.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "podstory.selector" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports:
+    - { name: http, port: {{ .Values.service.port }}, targetPort: http }
+{{- if .Values.ingress.enabled }}
+{{- $host := (urlParse .Values.publicURL).hostname }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels: {{- include "podstory.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tlsSecret }}
+  tls:
+    - { hosts: [{{ $host }}], secretName: {{ . }} }
+  {{- end }}
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: {{ $name }}, port: { name: http } }
+{{- end }}

@@ -1,0 +1,10 @@
+**
+!go
+!web
+web/node_modules
+web/**/node_modules
+web/dist
+web/**/dist
+web/.angular
+web/e2e
+web/test-results

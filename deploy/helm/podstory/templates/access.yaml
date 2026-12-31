@@ -1,0 +1,38 @@
+{{- if not .Values.namespaces }}{{ fail "namespaces must list at least one namespace" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "podstory.name" . }}
+  labels: {{- include "podstory.labels" . | nindent 4 }}
+{{- range .Values.namespaces }}
+---
+# Read-only, and without Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "podstory.name" $ }}-reader
+  namespace: {{ . }}
+  labels: {{- include "podstory.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods, events]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "podstory.name" $ }}-reader
+  namespace: {{ . }}
+  labels: {{- include "podstory.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "podstory.name" $ }}-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "podstory.name" $ }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}

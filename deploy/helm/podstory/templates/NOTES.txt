@@ -1,0 +1,14 @@
+PodStory is starting. Its address will be {{ .Values.publicURL }}
+{{- if not .Values.ingress.enabled }}
+
+No Ingress is enabled. To reach PodStory from this computer, run
+
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "podstory.name" . }} 8080:{{ .Values.service.port }}
+
+which matches publicURL only if that is http://localhost:8080.
+{{- end }}
+{{- if not .Values.admins }}
+
+Nobody is an admin yet, so nobody can give access. Sign in once, find your subject
+ID at the login provider, and add it to "admins".
+{{- end }}

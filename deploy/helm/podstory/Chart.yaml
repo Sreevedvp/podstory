@@ -1,0 +1,11 @@
+apiVersion: v2
+name: podstory
+description: Share Kubernetes logs without sharing the cluster
+type: application
+# The release workflow sets both versions from the git tag.
+version: 0.8.0
+appVersion: 0.8.0
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/Sreevedvp/podstory
+sources: [https://github.com/Sreevedvp/podstory]
+keywords: [logs, debugging, access-control, audit]

@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck -w @podstory/core
+      - run: npm test
+
+  go:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: podstory, POSTGRES_PASSWORD: podstory-local }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U podstory" --health-interval 2s --health-retries 30
+    env:
+      PODSTORY_TEST_DATABASE_URL: postgres://podstory:podstory-local@127.0.0.1:5432/podstory
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.work, cache-dependency-path: "go/**/go.sum" }
+      - name: Format, vet and test every module
+        run: |
+          test -z "$(gofmt -l go | tee /dev/stderr)"
+          for module in $(find go -name go.mod -exec dirname {} \;); do
+            echo "::group::$module"
+            (cd "$module" && go vet ./... && go test -race ./...)
+            echo "::endgroup::"
+          done
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t podstory:test .
+      - run: docker save podstory:test | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v7
+        with: { name: image, path: image.tar.gz, retention-days: 1 }
+
+  # The same install, stream and revoke tests on three kinds of Kubernetes.
+  cluster:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { cluster: [kind, k3d, minikube] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: image }
+      - run: docker load < image.tar.gz
+      - name: Install k3d
+        if: matrix.cluster == 'k3d'
+        run: |
+          curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          sudo install k3d /usr/local/bin/k3d
+      - run: npm ci
+        working-directory: web
+      - run: deploy/local/test.sh ${{ matrix.cluster }}
+        env: { MODE: helm, IMAGE: "podstory:test" }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: "test-results-${{ matrix.cluster }}", path: web/test-results, if-no-files-found: ignore }
