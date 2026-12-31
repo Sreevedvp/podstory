@@ -29,6 +29,9 @@ postgres:
   storage: 2Gi
   # Empty means the default storage class of the cluster.
   storageClass: ""
+  # Gives the volume to the postgres user with a short step that runs as root. Turn it
+  # on if PostgreSQL reports "Permission denied", as with several minikube nodes.
+  fixPermissions: false
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 512Mi }

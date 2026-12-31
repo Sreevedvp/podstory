@@ -105,6 +105,8 @@ install_chart() {
     --set "admins={$PODSTORY_ADMIN_SUBJECTS}" --set "oidc.issuer=http://$dex/dex"
     --set "oidc.clientID=$PODSTORY_OIDC_CLIENT_ID" --set "oidc.clientSecret=$PODSTORY_OIDC_CLIENT_SECRET"
   )
+  # Its volumes belong to root on every node but the first.
+  [ "$cluster" != minikube ] || values+=(--set postgres.fixPermissions=true)
   helm upgrade --install podstory deploy/helm/podstory -n podstory --create-namespace --wait --timeout 5m "${values[@]}"
   # A second time, because an upgrade must keep the password of the database.
   helm upgrade podstory deploy/helm/podstory -n podstory --wait --timeout 5m "${values[@]}" --set resources.requests.cpu=60m

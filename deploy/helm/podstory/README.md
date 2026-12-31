@@ -34,6 +34,9 @@ The chart brings a single PostgreSQL that uses the default storage class. For yo
 own database, put its URL in a Secret with the key `url` and set
 `database.existingSecret`.
 
+If PostgreSQL reports `Permission denied` on its volume, as on minikube with several
+nodes, set `postgres.fixPermissions=true`.
+
 `helm uninstall` keeps the volume and the password of the bundled database. To
 delete them as well:
 

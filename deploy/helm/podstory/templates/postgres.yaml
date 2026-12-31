@@ -52,6 +52,19 @@ spec:
         fsGroup: 70
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
+      {{- if .Values.postgres.fixPermissions }}
+      initContainers:
+        - name: fix-permissions
+          image: {{ .Values.postgres.image }}
+          command: [chown, "70:70", /data]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL], add: [CHOWN] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      {{- end }}
       containers:
         - name: postgres
           image: {{ .Values.postgres.image }}
