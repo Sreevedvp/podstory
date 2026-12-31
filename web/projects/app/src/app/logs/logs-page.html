@@ -114,7 +114,12 @@
     </div>
   } @else if (namespaces.hasValue()) {
     <div class="empty">
-      @if (namespaces.value().length === 0) {
+      @if (opening().length > 0) {
+        <h1>Your access is closed right now</h1>
+        @for (grant of opening(); track grant.id) {
+          <p><strong>{{ grant.namespace }}</strong> opens {{ momentText(grant.opensAt!) }}. {{ rangeText(grant) }}.</p>
+        }
+      } @else if (namespaces.value().length === 0) {
         <h1>No access yet</h1>
         <p>Ask the owner of a namespace, or an admin, to give you access. It appears here as soon as they do.</p>
       } @else {

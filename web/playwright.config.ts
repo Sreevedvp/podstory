@@ -1,4 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import { allLogStreams } from './e2e/cluster';
+
+// Workers read this file again and inherit the number from the first time.
+process.env['PODSTORY_OTHER_STREAMS'] ??= String(allLogStreams());
 
 // These tests need a running server and cluster. deploy/local/test.sh starts both.
 export default defineConfig({

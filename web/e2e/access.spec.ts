@@ -44,7 +44,7 @@ test('an owner gives access, takes it back, and finds both in the audit list', a
   await page.getByLabel('Person').fill('bob@example.com');
   await expect(page.getByLabel('Role')).toHaveCount(0);
   await page.getByRole('button', { name: 'Give access' }).click();
-  await expect(page.getByText('bob@example.com can now read payments.')).toBeVisible();
+  await expect(page.getByText('bob@example.com can read payments.')).toBeVisible();
 
   const bob = await (await browser.newContext()).newPage();
   await signIn(bob, 'bob', `/logs?ns=payments&log=${pod!.name}/api`);
@@ -62,6 +62,34 @@ test('an owner gives access, takes it back, and finds both in the audit list', a
   await expect(rows.nth(0)).toContainText('Removed bob@example.com as a viewer');
   await expect(rows.nth(1)).toContainText(`bob@example.com Opened the log of ${pod!.name} / api`);
   await expect(rows.nth(2)).toContainText('Made bob@example.com a viewer');
+});
+
+test('access follows its time range', async ({ page, browser }) => {
+  const [pod] = pods('orders', 'worker');
+  await signIn(page, 'adam', '/access');
+  await page.getByLabel('Person').fill('alice@example.com');
+  await page.getByLabel('Namespace').selectOption('orders');
+  await page.getByRole('button', { name: '9 to 17 for five days' }).click();
+  // Hours that have not begun yet: tomorrow's.
+  const local = (days: number, time: string) => {
+    const day = new Date(Date.now() + days * 86_400_000);
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}T${time}`;
+  };
+  await page.getByLabel('From', { exact: true }).fill(local(1, '09:00'));
+  await page.getByRole('button', { name: 'Give access' }).click();
+  const row = page.locator('tbody tr', { hasText: 'alice@example.com' }).filter({ hasText: 'orders' });
+  await expect(row).toContainText('Opens');
+  await expect(row).toContainText('Every day 09:00 to 17:00');
+
+  const alice = await (await browser.newContext()).newPage();
+  await signIn(alice, 'alice', '/logs?ns=orders');
+  await expect(alice.getByRole('heading', { name: 'Your access is closed right now' })).toBeVisible();
+  expect((await alice.request.get('/api/namespaces/orders/pods')).status()).toBe(403);
+  expect((await alice.request.get(`/api/namespaces/orders/pods/${pod!.name}/story`)).status()).toBe(403);
+
+  await row.getByRole('button', { name: /^Remove/ }).click();
+  await row.getByRole('button', { name: /^Confirm/ }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test('an admin needs a grant to read logs', async ({ page }) => {

@@ -60,14 +60,29 @@ func (a accessAPI) me(w http.ResponseWriter, r *http.Request, principal core.Pri
 }
 
 type grantJSON struct {
-	ID         string    `json:"id"`
-	Email      string    `json:"email"`
-	Namespace  string    `json:"namespace"`
-	Role       core.Role `json:"role"`
-	GrantedBy  string    `json:"grantedBy"`
-	CreatedAt  time.Time `json:"createdAt"`
-	ExpiresAt  time.Time `json:"expiresAt,omitzero"`
-	Manageable bool      `json:"manageable"`
+	ID        string     `json:"id"`
+	Email     string     `json:"email"`
+	Namespace string     `json:"namespace"`
+	Role      core.Role  `json:"role"`
+	GrantedBy string     `json:"grantedBy"`
+	CreatedAt time.Time  `json:"createdAt"`
+	StartsAt  time.Time  `json:"startsAt"`
+	ExpiresAt time.Time  `json:"expiresAt,omitzero"`
+	Daily     *hoursJSON `json:"daily,omitempty"`
+	// Active is false outside the time range. ActiveUntil is the end of the current
+	// range, and OpensAt the start of the next one.
+	Active      bool      `json:"active"`
+	ActiveUntil time.Time `json:"activeUntil,omitzero"`
+	OpensAt     time.Time `json:"opensAt,omitzero"`
+	Manageable  bool      `json:"manageable"`
+}
+
+// hoursJSON limits access to some hours of each day, such as 09:00 to 17:00.
+type hoursJSON struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	// TimeZone is an IANA name, such as Asia/Kolkata.
+	TimeZone string `json:"timeZone"`
 }
 
 func (a accessAPI) listGrants(w http.ResponseWriter, r *http.Request, principal core.Principal) {
@@ -78,7 +93,13 @@ func (a accessAPI) listGrants(w http.ResponseWriter, r *http.Request, principal 
 	}
 	list := make([]grantJSON, len(grants))
 	for i, g := range grants {
-		list[i] = grantJSON{g.ID, g.Email, g.Namespace, g.Role, g.GrantedBy, g.CreatedAt, g.ExpiresAt, g.Manageable}
+		list[i] = grantJSON{
+			ID: g.ID, Email: g.Email, Namespace: g.Namespace, Role: g.Role, GrantedBy: g.GrantedBy, CreatedAt: g.CreatedAt,
+			StartsAt: g.StartsAt, ExpiresAt: g.ExpiresAt, Active: g.Active, ActiveUntil: g.ActiveUntil, OpensAt: g.OpensAt, Manageable: g.Manageable,
+		}
+		if g.Daily != nil {
+			list[i].Daily = &hoursJSON{g.Daily.FromText(), g.Daily.ToText(), g.Daily.TimeZone}
+		}
 	}
 	httpapi.WriteJSON(w, http.StatusOK, list)
 }
@@ -88,8 +109,11 @@ func (a accessAPI) createGrant(w http.ResponseWriter, r *http.Request, principal
 		Email     string    `json:"email"`
 		Namespace string    `json:"namespace"`
 		Role      core.Role `json:"role"`
+		// StartsAt is absent or null for access that begins at once.
+		StartsAt *time.Time `json:"startsAt"`
 		// ExpiresAt is absent or null for access without an end.
 		ExpiresAt *time.Time `json:"expiresAt"`
+		Daily     *hoursJSON `json:"daily"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 	// A misspelled expiresAt must not turn into access without an end.
@@ -105,6 +129,17 @@ func (a accessAPI) createGrant(w http.ResponseWriter, r *http.Request, principal
 	grant := postgres.NewGrant{Email: request.Email, Grant: core.Grant{Namespace: request.Namespace, Role: request.Role}}
 	if request.ExpiresAt != nil {
 		grant.ExpiresAt = *request.ExpiresAt
+	}
+	if request.StartsAt != nil {
+		grant.StartsAt = *request.StartsAt
+	}
+	if request.Daily != nil {
+		hours, err := core.ParseDailyHours(request.Daily.From, request.Daily.To, request.Daily.TimeZone)
+		if err != nil {
+			a.fail(w, err)
+			return
+		}
+		grant.Daily = &hours
 	}
 	if err := a.store.CreateGrant(r.Context(), principal, grant); err != nil {
 		a.fail(w, err)
@@ -166,7 +201,7 @@ func (a accessAPI) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, postgres.ErrTooLong):
 		httpapi.WriteError(w, http.StatusUnprocessableEntity, "too_long", "You cannot give access that lasts longer than your own.")
 	case errors.Is(err, core.ErrInvalid):
-		httpapi.WriteError(w, http.StatusBadRequest, "bad_request", "The end of the access must be in the future.")
+		httpapi.WriteError(w, http.StatusBadRequest, "bad_request", "These times do not work. The end must be in the future and after the start.")
 	default:
 		a.logger.Error("access request failed", "error", err)
 		httpapi.WriteError(w, http.StatusServiceUnavailable, "unavailable", "PodStory could not finish this. Try again in a moment.")

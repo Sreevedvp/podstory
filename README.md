@@ -37,7 +37,8 @@ The npm packages and the tagged Go modules are still to come.
 
 ## Who may do what
 
-Access belongs to one namespace and can end by itself, for example after two hours.
+Access belongs to one namespace and to a time range: two hours, one day from 9:00 to
+17:00, or the same hours on several days. Outside the range nothing opens.
 
 ![An owner gives access that ends](docs/screenshots/06-access-owner-light.png)
 
@@ -50,7 +51,7 @@ Access belongs to one namespace and can end by itself, for example after two hou
 
 - No grant means no access, and so does a database error.
 - An owner cannot give access that lasts longer than their own.
-- Open logs close when a grant expires, and within 30 seconds after it is removed.
+- Open logs close when a time range ends, and within 30 seconds after it is removed.
 - A log opens only after its audit record has been written.
 - People can be given access once they have signed in for the first time.
 - Removing an owner does not remove the access that this owner gave to others.

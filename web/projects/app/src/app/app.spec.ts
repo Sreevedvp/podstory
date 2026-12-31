@@ -43,7 +43,7 @@ describe('Logs page', () => {
     expect(page.querySelector('h1')?.textContent).toBe('api-8c9fcf4d7-6ngjw');
     expect(page.querySelector('dl')?.textContent).toMatch(/Running.*w1.*Restarts2/);
     expect(page.textContent).toContain('1 h 30 min of access left');
-    expect(page.querySelector('.container.chosen')?.textContent).toContain('api');
+    expect(page.querySelector('.pod.chosen .open')?.textContent).toBe('api-8c9fcf4d7-6ngjw');
     expect(page.querySelector('ps-log-viewer')).not.toBeNull();
   });
 
@@ -65,7 +65,7 @@ describe('Logs page', () => {
     [...page.querySelectorAll<HTMLButtonElement>('.switch button')][1]!.click();
     await settle();
     expect(page.querySelectorAll('ps-log-viewer')).toHaveLength(2);
-    page.querySelector<HTMLInputElement>('.container.chosen input')!.click();
+    page.querySelector<HTMLInputElement>('.pod.chosen input')!.click();
     await settle();
     expect(page.querySelector('h1')?.textContent).toBe('api-8c9fcf4d7-wstms');
   });

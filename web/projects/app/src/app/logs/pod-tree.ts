@@ -1,47 +1,21 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import type { Container } from '../shared/api';
-import { groupPods, healthOf, keyOf, stateOf, type Workload } from './pods';
+import { groupPods, healthOf, keyOf, stateOf, type PodItem, type Workload } from './pods';
 
-/** Pods of one namespace. A name opens one log, and a checkbox adds it to others. */
+/** With more pods than this, groups without a problem start closed. */
+const OPEN_LIMIT = 30;
+
+/**
+ * Pods of one namespace, one line for each. A name opens one log, and a checkbox
+ * adds it to the ones that are open.
+ */
 @Component({
   selector: 'app-pod-tree',
-  template: `
-    @if (podCount() > 8) {
-      <input #filter type="search" placeholder="Filter pods" aria-label="Filter pods" [value]="query()" (input)="query.set(filter.value)" />
-    }
-    @for (workload of shown(); track workload.name) {
-      <div class="workload">
-        <button type="button" class="toggle" [attr.aria-expanded]="!closed().has(workload.name)" (click)="toggle(workload.name)">
-          <span class="arrow" aria-hidden="true"></span>{{ workload.name }}
-        </button>
-        @if (workload.main.length > 1) {
-          <button type="button" class="all" [attr.aria-label]="'Open all ' + workload.name + ' pods'" (click)="openAll(workload)">Open all</button>
-        }
-      </div>
-      @if (!closed().has(workload.name)) {
-        @for (pod of workload.pods; track pod.name) {
-          <div class="pod" [title]="pod.name + ', ' + pod.state">
-            <span class="dot" [class]="pod.health" aria-hidden="true"></span>
-            <span class="pod-name">{{ pod.name }}</span>
-            @if (pod.health === 'red') {
-              <span class="trouble">{{ pod.state }}</span>
-            }
-          </div>
-          @for (c of pod.containers; track c.container) {
-            <div class="container" [class.chosen]="isOpen(c)" [title]="state(c)">
-              <input type="checkbox" [checked]="isOpen(c)" [attr.aria-label]="'Show ' + c.pod + ' ' + c.container + ' together with others'" (change)="flip(c)" />
-              <button type="button" (click)="open.emit([key(c)])">{{ c.container }}</button>
-              @if (c.init) {<span class="kind">init</span>}
-              @if (pod.containers.length > 1 && health(c) !== 'green') {<span class="dot" [class]="health(c)" aria-hidden="true"></span>}
-            </div>
-          }
-        }
-      }
-    } @empty {
-      <p>{{ podCount() ? 'No pod matches the filter.' : 'No pods are running here.' }}</p>
-    }
-  `,
+  imports: [NgTemplateOutlet],
+  templateUrl: './pod-tree.html',
   styleUrl: './pod-tree.css',
+  host: { '[class.several]': 'selected().length > 1' },
 })
 export class PodTree {
   readonly containers = input.required<readonly Container[]>();
@@ -54,20 +28,63 @@ export class PodTree {
   protected readonly state = stateOf;
   protected readonly health = healthOf;
   protected readonly query = signal('');
-  protected readonly closed = signal<ReadonlySet<string>>(new Set());
+  protected readonly onlyTrouble = signal(false);
+  /** What the user opened or closed. Everything else follows the default. */
+  private readonly toggled = signal<ReadonlyMap<string, boolean>>(new Map());
 
   private readonly workloads = computed(() => groupPods(this.containers()));
-  protected readonly podCount = computed(() => this.workloads().reduce((n, w) => n + w.pods.length, 0));
+  private readonly pods = computed(() => this.workloads().flatMap((w) => w.pods));
+  protected readonly podCount = computed(() => this.pods().length);
+  protected readonly troubleCount = computed(() => this.pods().filter((pod) => pod.health === 'red').length);
   protected readonly shown = computed(() => {
     const query = this.query().trim().toLowerCase();
-    if (!query) return this.workloads();
+    const onlyTrouble = this.onlyTrouble() && this.troubleCount() > 0;
     return this.workloads()
-      .map((w) => ({ ...w, pods: w.pods.filter((pod) => pod.name.includes(query)) }))
-      .filter((w) => w.pods.length > 0);
+      .map((w) => ({
+        ...w,
+        pods: w.pods.filter((pod) => pod.name.includes(query) && (!onlyTrouble || pod.health === 'red')),
+      }))
+      .filter((w) => w.pods.length > 0)
+      .toSorted((a, b) => Number(troubled(b) > 0) - Number(troubled(a) > 0));
   });
+
+  protected readonly troubled = troubled;
+
+  protected isWorkloadOpen(workload: Workload): boolean {
+    return (
+      this.toggled().get(workload.name) ??
+      (this.podCount() <= OPEN_LIMIT ||
+        this.query() !== '' ||
+        troubled(workload) > 0 ||
+        workload.pods.some((pod) => this.isPodChosen(pod)))
+    );
+  }
+
+  /** In a long list, a group that nobody opened shows only what matters in it. */
+  protected visiblePods(workload: Workload): readonly PodItem[] {
+    const all = this.podCount() <= OPEN_LIMIT || this.query() !== '' || this.toggled().has(workload.name);
+    return all ? workload.pods : workload.pods.filter((pod) => pod.health === 'red' || this.isPodChosen(pod));
+  }
+
+  protected showAll(workload: Workload): void {
+    this.toggle(workload.name, false);
+  }
+
+  /** Containers are listed for an open pod, and on request. */
+  protected isPodOpen(pod: PodItem): boolean {
+    return pod.containers.length > 1 && (this.toggled().get('/' + pod.name) ?? this.isPodChosen(pod));
+  }
+
+  protected toggle(name: string, open: boolean): void {
+    this.toggled.update((toggled) => new Map(toggled).set(name, !open));
+  }
 
   protected isOpen(c: Container): boolean {
     return this.selected().includes(keyOf(c));
+  }
+
+  protected isPodChosen(pod: PodItem): boolean {
+    return pod.containers.some((c) => this.isOpen(c));
   }
 
   protected flip(c: Container): void {
@@ -76,14 +93,10 @@ export class PodTree {
   }
 
   protected openAll(workload: Workload): void {
-    this.open.emit(workload.main.map(keyOf));
+    this.open.emit(workload.pods.map((pod) => keyOf(pod.main)));
   }
+}
 
-  protected toggle(name: string): void {
-    this.closed.update((closed) => {
-      const next = new Set(closed);
-      if (!next.delete(name)) next.add(name);
-      return next;
-    });
-  }
+function troubled(workload: Workload): number {
+  return workload.pods.filter((pod) => pod.health === 'red').length;
 }

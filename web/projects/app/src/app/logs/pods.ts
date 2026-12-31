@@ -7,15 +7,16 @@ export interface PodItem {
   readonly node: string;
   readonly restarts: number;
   readonly containers: readonly Container[];
+  /** The container to open for the pod: a failing one, or else the first. */
+  readonly main: Container;
   readonly health: Health;
   readonly state: string;
 }
 
 export interface Workload {
   readonly name: string;
+  /** Failing pods come first. */
   readonly pods: readonly PodItem[];
-  /** The main container of each pod, for opening them all at once. */
-  readonly main: readonly Container[];
 }
 
 /** Reasons a container waits during a normal start. */
@@ -47,6 +48,7 @@ export function groupPods(containers: readonly Container[]): Workload[] {
       node: list[0]!.node ?? '',
       restarts: list.reduce((sum, c) => sum + c.restarts, 0),
       containers: list,
+      main: list.find((c) => !c.init && healthOf(c) === 'red') ?? list.find((c) => !c.init) ?? list[0]!,
       health: healthOf(worst),
       state: stateOf(worst),
     };
@@ -54,8 +56,7 @@ export function groupPods(containers: readonly Container[]): Workload[] {
   return [...Map.groupBy(pods, (pod) => pod.name.replace(/(-[a-z0-9]{8,10})?-[a-z0-9]{5}$/, ''))].map(
     ([name, group]) => ({
       name,
-      pods: group,
-      main: group.map((pod) => pod.containers.find((c) => !c.init) ?? pod.containers[0]!),
+      pods: group.toSorted((a, b) => Number(b.health === 'red') - Number(a.health === 'red')),
     }),
   );
 }

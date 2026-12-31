@@ -12,3 +12,10 @@ input, select { height: 34px; padding: 0 10px; border: 1px solid var(--rule); bo
 .time { min-width: 170px; }
 .action { width: 1%; text-align: right; white-space: nowrap; }
 .action .button { min-width: 104px; justify-content: center; }
+.space { flex: 1; }
+.check { display: flex; align-items: center; height: 34px; color: var(--ink); font-size: 14px; }
+.check input { width: 15px; height: 15px; margin: 0 2px 0 0; accent-color: var(--blue); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.presets button { padding: 2px 10px; border: 1px solid var(--rule); border-radius: 12px; background: var(--page); color: var(--quiet); font: 13px/1.5 var(--sans); cursor: pointer; }
+.presets button:hover { color: var(--ink); border-color: var(--quiet); }
+.range { margin-top: 4px; color: var(--quiet); font-size: 12px; }
