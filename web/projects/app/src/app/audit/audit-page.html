@@ -37,7 +37,7 @@
                     {{ describe(entry) }}
                     @if (isRefusal(entry)) {<span class="tag red">Refused</span>}
                     @if (entry.action === 'grant.create') {
-                      <span class="quiet">{{ entry.details['expiresAt'] ? 'until ' + (entry.details['expiresAt'] | date: 'd MMM, HH:mm') : 'without an end' }}</span>
+                      <span class="quiet">{{ entry.details['hours'] ? 'daily ' + entry.details['hours'] + ',' : '' }} {{ entry.details['startsAt'] ? 'from ' + (entry.details['startsAt'] | date: 'd MMM, HH:mm') : '' }} {{ entry.details['expiresAt'] ? 'until ' + (entry.details['expiresAt'] | date: 'd MMM, HH:mm') : 'without an end' }}</span>
                     }
                   </td>
                   <td>{{ entry.namespace }}</td>

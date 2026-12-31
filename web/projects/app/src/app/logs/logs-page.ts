@@ -5,7 +5,9 @@ import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { LogViewer } from '@podstory/angular';
 import type { LineEntry, Target } from '@podstory/core';
-import { errorText, reloadEvery, type Container, type Namespace, type Preset } from '../shared/api';
+import { errorText, reloadEvery, type Container, type Grant, type Namespace, type Preset } from '../shared/api';
+import { momentText, rangeText } from '../access/times';
+import { Session } from '../shared/session';
 import { Shell } from '../shared/shell';
 import { PodTree } from './pod-tree';
 import { PresetView } from './preset-view';
@@ -23,6 +25,7 @@ const MAX_OPEN = 12;
 })
 export class LogsPage {
   private readonly router = inject(Router);
+  private readonly session = inject(Session);
 
   // The address holds the selection, so a link opens the same logs.
   readonly ns = input<string>();
@@ -51,6 +54,18 @@ export class LogsPage {
    * its objects are new. Depending on them would drop and redraw the pods.
    */
   private readonly namespaceName = computed(() => this.namespace()?.name);
+  /** Own access that begins later, for people who would otherwise see nothing. */
+  private readonly grants = httpResource<Grant[]>(() =>
+    this.namespaces.hasValue() && !this.namespace() ? '/api/grants' : undefined,
+  );
+  protected readonly opening = computed(() => {
+    const me = this.session.me()?.email;
+    const all = this.grants.hasValue() ? this.grants.value() : [];
+    return all.filter((g) => g.email === me && !g.active && g.opensAt);
+  });
+  protected readonly momentText = momentText;
+  protected readonly rangeText = rangeText;
+
   protected readonly containers = httpResource<Container[]>(() => {
     const name = this.namespaceName();
     return name ? `/api/namespaces/${encodeURIComponent(name)}/pods` : undefined;
