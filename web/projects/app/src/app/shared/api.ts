@@ -44,7 +44,15 @@ export interface Grant {
   readonly role: 'viewer' | 'owner';
   readonly grantedBy: string;
   readonly createdAt: string;
+  readonly startsAt: string;
   readonly expiresAt?: string;
+  /** Hours of each day, on the clock of the time zone. Absent for whole days. */
+  readonly daily?: { readonly from: string; readonly to: string; readonly timeZone: string };
+  /** Whether it gives access right now, and until when. */
+  readonly active: boolean;
+  readonly activeUntil?: string;
+  /** When it gives access next. */
+  readonly opensAt?: string;
   /** Whether this user may remove it. */
   readonly manageable: boolean;
 }

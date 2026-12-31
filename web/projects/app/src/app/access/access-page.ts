@@ -6,15 +6,14 @@ import { TimeLeft } from '../logs/time-left';
 import { errorText, reloadEvery, type Grant } from '../shared/api';
 import { Session } from '../shared/session';
 import { Shell } from '../shared/shell';
+import { lasting, momentText, officeHours, rangeText, type Range } from './times';
 
-const HOUR = 3_600_000;
-const DURATIONS = [
-  { value: '1', label: '1 hour' },
-  { value: '2', label: '2 hours' },
-  { value: '8', label: '8 hours' },
-  { value: '24', label: '1 day' },
-  { value: '168', label: '1 week' },
-  { value: '', label: 'No end' },
+/** Common choices, which fill in the fields. */
+const PRESETS: readonly { readonly label: string; readonly range: () => Range }[] = [
+  { label: '1 hour', range: () => lasting(1) },
+  { label: '2 hours', range: () => lasting(2) },
+  { label: '9 to 17 for one day', range: () => officeHours(1) },
+  { label: '9 to 17 for five days', range: () => officeHours(5) },
 ];
 
 @Component({
@@ -35,25 +34,60 @@ export class AccessPage {
   protected readonly message = signal('');
   protected readonly problem = signal('');
 
-  private readonly model = signal({ email: '', namespace: '', role: 'viewer', hours: '2' });
+  private readonly model = signal({ email: '', namespace: '', role: 'viewer', ...lasting(2) });
   protected readonly form = form(
     this.model,
     (path) => {
       required(path.email, { message: 'Enter the address this person signs in with.' });
       email(path.email, { message: 'This is not a complete email address.' });
       required(path.namespace, { message: 'Pick a namespace.' });
-      validate(path.hours, ({ value, valueOf }) => {
+      validate(path.to, ({ value, valueOf }) => {
+        const to = value() ? Date.parse(value()) : Infinity;
+        const from = Date.parse(valueOf(path.from));
         const own = this.ownEnd(valueOf(path.namespace), valueOf(path.role));
-        if (own === undefined) return null;
-        const hours = value();
-        return hours && Date.now() + Number(hours) * HOUR <= own
-          ? null
-          : { kind: 'tooLong', message: 'This is longer than your own access.' };
+        if (to <= Date.now()) return { kind: 'past', message: 'The end is in the past.' };
+        if (valueOf(path.role) === 'viewer' && to <= from) {
+          return { kind: 'order', message: 'The end must come after the start.' };
+        }
+        if (own !== undefined && to > own) {
+          return { kind: 'tooLong', message: `Your own access ends on ${momentText(new Date(own))}. Choose an earlier end.` };
+        }
+        return null;
       });
+      validate(path.daily, ({ value, valueOf }) =>
+        value() && valueOf(path.role) === 'viewer' && valueOf(path.to) && valueOf(path.from).slice(11) >= valueOf(path.to).slice(11)
+          ? { kind: 'hours', message: 'For daily hours, the time of the end must be later than the time of the start.' }
+          : null,
+      );
     },
     { submission: { action: () => this.give() } },
   );
-  protected readonly durations = DURATIONS;
+  protected readonly presets = PRESETS;
+  protected readonly rangeText = rangeText;
+  protected readonly momentText = momentText;
+  protected readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** Hours of each day make a difference only when there is more than one day. */
+  protected readonly severalDays = computed(() => {
+    const { from, to, role } = this.model();
+    return role === 'viewer' && to !== '' && from.slice(0, 10) < to.slice(0, 10);
+  });
+  /** The grant as the server will understand it. */
+  private readonly request = computed(() => {
+    const { email, namespace, role, from, to, daily } = this.model();
+    const viewer = role === 'viewer';
+    return {
+      email: email.trim(),
+      namespace,
+      role,
+      startsAt: viewer && from ? new Date(from).toISOString() : new Date().toISOString(),
+      expiresAt: to ? new Date(to).toISOString() : null,
+      daily: daily && this.severalDays() ? { from: from.slice(11), to: to.slice(11), timeZone: this.timeZone } : null,
+    };
+  });
+  protected readonly summary = computed(() => {
+    const { startsAt, expiresAt, daily } = this.request();
+    return rangeText({ startsAt, ...(expiresAt ? { expiresAt } : {}), ...(daily ? { daily } : {}) });
+  });
 
   constructor() {
     reloadEvery(30_000, this.grants, computed(() => true));
@@ -66,6 +100,10 @@ export class AccessPage {
     });
   }
 
+  protected fill(range: Range): void {
+    this.model.update((model) => ({ ...model, ...range }));
+  }
+
   /** When an owner's own access ends, which limits what they can give. */
   private ownEnd(namespace: string, role: string): number | undefined {
     const end = this.managed().find((n) => n.name === namespace)?.expiresAt;
@@ -73,19 +111,14 @@ export class AccessPage {
   }
 
   private async give(): Promise<undefined> {
-    const { email, namespace, role, hours } = this.model();
+    const request = this.request();
     this.message.set('');
     this.problem.set('');
     try {
       await firstValueFrom(
-        this.http.post('/api/grants', {
-          email: email.trim(),
-          namespace,
-          role,
-          expiresAt: hours ? new Date(Date.now() + Number(hours) * HOUR) : null,
-        }),
+        this.http.post('/api/grants', request),
       );
-      this.message.set(`${email.trim()} can now read ${namespace}.`);
+      this.message.set(`${request.email} can read ${request.namespace}. ${this.summary()}.`);
       this.model.update((model) => ({ ...model, email: '' }));
       this.form().reset();
       this.grants.reload();

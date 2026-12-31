@@ -33,6 +33,11 @@ type Grant struct {
 	CreatedAt time.Time
 	// Manageable tells whether the person who asked may revoke it.
 	Manageable bool
+	// Active tells whether it gives access right now, and ActiveUntil for how long.
+	// Otherwise OpensAt is when it will.
+	Active      bool
+	ActiveUntil time.Time
+	OpensAt     time.Time
 }
 
 // NewGrant is a request to give someone access.
@@ -45,11 +50,32 @@ type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
+// grantColumns are read by scanGrant.
+const grantColumns = "g.namespace, g.role, g.starts_at, g.expires_at, g.daily_from, g.daily_to, g.time_zone"
+
+// scanGrant reads grantColumns, followed by more columns into more.
+func scanGrant(row pgx.Row, grant *core.Grant, more ...any) error {
+	var expiresAt *time.Time
+	var from, to *int
+	var zone *string
+	columns := []any{&grant.Namespace, &grant.Role, &grant.StartsAt, &expiresAt, &from, &to, &zone}
+	if err := row.Scan(append(columns, more...)...); err != nil {
+		return err
+	}
+	if expiresAt != nil {
+		grant.ExpiresAt = *expiresAt
+	}
+	if from != nil && to != nil && zone != nil {
+		grant.Daily = &core.DailyHours{From: *from, To: *to, TimeZone: *zone}
+	}
+	return nil
+}
+
 // ownGrants loads what a user holds. With lock, they cannot be revoked before the
 // transaction ends.
 func ownGrants(ctx context.Context, db querier, userID string, lock bool) ([]core.Grant, error) {
-	query := `SELECT namespace, role, expires_at FROM grants
-		WHERE user_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
+	query := "SELECT " + grantColumns + ` FROM grants g
+		WHERE g.user_id = $1 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())`
 	if lock {
 		query += " FOR SHARE"
 	}
@@ -59,9 +85,7 @@ func ownGrants(ctx context.Context, db querier, userID string, lock bool) ([]cor
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.Grant, error) {
 		var grant core.Grant
-		var expiresAt *time.Time
-		err := row.Scan(&grant.Namespace, &grant.Role, &expiresAt)
-		grant.ExpiresAt = orZero(expiresAt)
+		err := scanGrant(row, &grant)
 		return grant, err
 	})
 }
@@ -107,6 +131,16 @@ func (s *Store) CreateGrant(ctx context.Context, actor core.Principal, grant New
 		if !grant.ExpiresAt.IsZero() && !grant.ExpiresAt.After(now) {
 			return fmt.Errorf("%w: the end is in the past", core.ErrInvalid)
 		}
+		if grant.StartsAt.Before(now) {
+			grant.StartsAt = now
+		}
+		if _, active := grant.ActiveUntil(grant.StartsAt); !active && grant.NextOpening(grant.StartsAt).IsZero() {
+			return fmt.Errorf("%w: the grant would never be active", core.ErrInvalid)
+		}
+		// Someone who manages others has to be able to do so at any time.
+		if grant.Role == core.RoleOwner && (grant.Daily != nil || grant.StartsAt.After(now)) {
+			return fmt.Errorf("%w: an owner cannot have hours or a later start", core.ErrInvalid)
+		}
 		if !decision.ExpiresAt.IsZero() && (grant.ExpiresAt.IsZero() || grant.ExpiresAt.After(decision.ExpiresAt)) {
 			return ErrTooLong
 		}
@@ -126,8 +160,15 @@ func (s *Store) CreateGrant(ctx context.Context, actor core.Principal, grant New
 		if !grant.ExpiresAt.IsZero() {
 			expiresAt = &grant.ExpiresAt
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO grants (user_id, namespace, role, granted_by, expires_at)
-			VALUES ($1, $2, $3, $4, $5)`, userIDs[0], grant.Namespace, grant.Role, actor.ID, expiresAt); err != nil {
+		var from, to *int
+		var zone *string
+		if grant.Daily != nil {
+			from, to, zone = &grant.Daily.From, &grant.Daily.To, &grant.Daily.TimeZone
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO grants
+			(user_id, namespace, role, granted_by, starts_at, expires_at, daily_from, daily_to, time_zone)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			userIDs[0], grant.Namespace, grant.Role, actor.ID, grant.StartsAt, expiresAt, from, to, zone); err != nil {
 			return err
 		}
 		return record(ctx, tx, grantEvent(actor, "grant.create", grant.Email, grant.Grant, now))
@@ -143,10 +184,10 @@ func (s *Store) RevokeGrant(ctx context.Context, actor core.Principal, id string
 		}
 		var grant core.Grant
 		var email string
-		var expiresAt, revokedAt *time.Time
-		err = tx.QueryRow(ctx, `
-			SELECT g.namespace, g.role, g.expires_at, g.revoked_at, u.email FROM grants g JOIN users u ON u.id = g.user_id
-			WHERE g.id::text = $1 FOR UPDATE OF g`, id).Scan(&grant.Namespace, &grant.Role, &expiresAt, &revokedAt, &email)
+		var revokedAt *time.Time
+		err = scanGrant(tx.QueryRow(ctx, "SELECT "+grantColumns+`, g.revoked_at, u.email
+			FROM grants g JOIN users u ON u.id = g.user_id
+			WHERE g.id::text = $1 FOR UPDATE OF g`, id), &grant, &revokedAt, &email)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return core.ErrNotFound
 		}
@@ -163,19 +204,17 @@ func (s *Store) RevokeGrant(ctx context.Context, actor core.Principal, id string
 		if _, err := tx.Exec(ctx, "UPDATE grants SET revoked_at = now() WHERE id::text = $1", id); err != nil {
 			return err
 		}
-		grant.ExpiresAt = orZero(expiresAt)
 		return record(ctx, tx, grantEvent(actor, "grant.revoke", email, grant, now))
 	})
 }
 
-// ListGrants returns the active grants that the actor manages, and the actor's own.
+// ListGrants returns the current and future grants that the actor manages, and the actor's own.
 func (s *Store) ListGrants(ctx context.Context, actor core.Principal) ([]Grant, error) {
 	own, err := ownGrants(ctx, s.pool, actor.ID, false)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT g.id::text, g.namespace, g.role, g.expires_at, g.created_at, u.email, b.email, g.user_id::text = $1
+	rows, err := s.pool.Query(ctx, "SELECT "+grantColumns+`, g.id::text, g.created_at, u.email, b.email, g.user_id::text = $1
 		FROM grants g JOIN users u ON u.id = g.user_id JOIN users b ON b.id = g.granted_by
 		WHERE g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
 		ORDER BY g.namespace, u.email, g.created_at`, actor.ID)
@@ -187,12 +226,12 @@ func (s *Store) ListGrants(ctx context.Context, actor core.Principal) ([]Grant, 
 	now := time.Now()
 	for rows.Next() {
 		var grant Grant
-		var expiresAt *time.Time
 		var mine bool
-		if err := rows.Scan(&grant.ID, &grant.Namespace, &grant.Role, &expiresAt, &grant.CreatedAt, &grant.Email, &grant.GrantedBy, &mine); err != nil {
+		if err := scanGrant(rows, &grant.Grant, &grant.ID, &grant.CreatedAt, &grant.Email, &grant.GrantedBy, &mine); err != nil {
 			return nil, err
 		}
-		grant.ExpiresAt = orZero(expiresAt)
+		grant.ActiveUntil, grant.Active = grant.Grant.ActiveUntil(now)
+		grant.OpensAt = grant.NextOpening(now)
 		grant.Manageable = core.DecideByGrants(actor, grant.Role.ManageAction(), grant.Namespace, own, now).Allowed
 		// Owners see everyone in their namespace, also the other owners.
 		visible := mine || core.DecideByGrants(actor, core.ActionReadAudit, grant.Namespace, own, now).Allowed
@@ -208,12 +247,11 @@ func grantEvent(actor core.Principal, action, email string, grant core.Grant, at
 	if !grant.ExpiresAt.IsZero() {
 		details["expiresAt"] = grant.ExpiresAt.UTC().Format(time.RFC3339)
 	}
-	return core.AuditEvent{Principal: actor, Action: action, Resource: core.Resource{Namespace: grant.Namespace}, At: at, Details: details}
-}
-
-func orZero(at *time.Time) time.Time {
-	if at == nil {
-		return time.Time{}
+	if grant.StartsAt.After(at) {
+		details["startsAt"] = grant.StartsAt.UTC().Format(time.RFC3339)
 	}
-	return *at
+	if grant.Daily != nil {
+		details["hours"] = fmt.Sprintf("%s–%s %s", grant.Daily.FromText(), grant.Daily.ToText(), grant.Daily.TimeZone)
+	}
+	return core.AuditEvent{Principal: actor, Action: action, Resource: core.Resource{Namespace: grant.Namespace}, At: at, Details: details}
 }

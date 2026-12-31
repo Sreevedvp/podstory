@@ -30,17 +30,32 @@
               </select>
             </label>
           }
-          <label>
-            Lasts for
-            <select [formField]="form.hours">
-              @for (duration of durations; track duration.value) {
-                <option [value]="duration.value">{{ duration.label }}</option>
-              }
-            </select>
-          </label>
+        </div>
+        <div class="fields">
+          @if (form.role().value() === 'viewer') {
+            <label>From <input type="datetime-local" [formField]="form.from" /></label>
+          }
+          <label>{{ form.role().value() === 'viewer' ? 'To' : 'Until' }} <input type="datetime-local" [formField]="form.to" /></label>
+          @if (severalDays()) {
+            <label class="check"><input type="checkbox" [formField]="form.daily" /> Only these hours each day</label>
+          }
+          <span class="space"></span>
           <button class="button primary" [disabled]="form().submitting()">Give access</button>
         </div>
-        @for (field of [form.email(), form.namespace(), form.hours()]; track $index) {
+        <div class="presets" role="group" aria-label="Common times">
+          @if (form.role().value() === 'viewer') {
+            @for (preset of presets; track preset.label) {
+              <button type="button" (click)="fill(preset.range())">{{ preset.label }}</button>
+            }
+          }
+          @if (form.to().value()) {
+            <button type="button" (click)="form.to().value.set('')">No end</button>
+          }
+        </div>
+        @if (form().valid() || !form().touched()) {
+          <p class="hint">{{ summary() }}. Times are in {{ timeZone }}.</p>
+        }
+        @for (field of [form.email(), form.namespace(), form.to(), form.daily()]; track $index) {
           @if (field.touched() && field.errors()[0]; as error) {
             <p class="error">{{ error.message }}</p>
           }
@@ -57,7 +72,7 @@
     @if (problem()) {<p class="notice" role="alert">{{ problem() }}</p>}
 
     <section>
-      <h2>Active access</h2>
+      <h2>Who has access</h2>
       @if (grants.error(); as error) {
         <p class="notice" role="alert">{{ errorText(error) }}</p>
       } @else if (grants.hasValue()) {
@@ -76,7 +91,14 @@
                     <td>{{ grant.namespace }}</td>
                     <td><span class="tag" [class.owner]="grant.role === 'owner'">{{ grant.role === 'owner' ? 'Owner' : 'Viewer' }}</span></td>
                     <td class="time">
-                      @if (grant.expiresAt) {<app-time-left [expiresAt]="grant.expiresAt" />} @else {No end}
+                      @if (!grant.active) {
+                        <span class="tag amber">{{ grant.opensAt ? 'Opens ' + momentText(grant.opensAt) : 'Closed' }}</span>
+                      } @else if (grant.activeUntil) {
+                        <app-time-left [expiresAt]="grant.activeUntil" />
+                      } @else {
+                        No end
+                      }
+                      @if (grant.expiresAt) {<div class="range">{{ rangeText(grant) }}</div>}
                     </td>
                     <td class="quiet">{{ grant.grantedBy }}</td>
                     <td class="action">

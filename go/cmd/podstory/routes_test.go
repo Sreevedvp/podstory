@@ -185,7 +185,7 @@ func TestRoles(t *testing.T) {
 
 func TestGrants(t *testing.T) {
 	s := newSite(t)
-	for _, name := range []string{"owner", "alice"} {
+	for _, name := range []string{"owner", "alice", "later"} {
 		s.addUser(name, false)
 	}
 	s.addUser("admin", true)
@@ -206,6 +206,33 @@ func TestGrants(t *testing.T) {
 			t.Errorf("%s: got %d, want %d", name, test.got, test.want)
 		}
 	}
+	later := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	muchLater := time.Now().Add(90 * time.Minute).UTC().Format(time.RFC3339)
+	for name, test := range map[string]struct {
+		times string
+		want  int
+	}{
+		"later":                 {fmt.Sprintf(`"startsAt":%q,"expiresAt":%q`, later, muchLater), 201},
+		"ends before it starts": {fmt.Sprintf(`"startsAt":%q,"expiresAt":%q`, muchLater, later), 400},
+		"unknown time zone":     {fmt.Sprintf(`"expiresAt":%q,"daily":{"from":"09:00","to":"17:00","timeZone":"Nowhere"}`, later), 400},
+		"hours the wrong way":   {fmt.Sprintf(`"expiresAt":%q,"daily":{"from":"17:00","to":"09:00","timeZone":"UTC"}`, later), 400},
+	} {
+		body := `{"email":"later@example.com","namespace":"payments","role":"viewer",` + test.times + `}`
+		if status, answer := s.send("owner", "POST", "/api/grants", body); status != test.want {
+			t.Errorf("%s: got %d %s", name, status, answer)
+		}
+	}
+	if status, _ := s.send("later", "GET", "/api/namespaces/payments/pods", ""); status != 403 {
+		t.Errorf("access before it starts: %d", status)
+	}
+	if _, body := s.send("later", "GET", "/api/grants", ""); !strings.Contains(body, `"active":false,"opensAt"`) {
+		t.Errorf("future grant: %s", body)
+	}
+	ownerHours := fmt.Sprintf(`{"email":"alice@example.com","namespace":"payments","role":"owner","expiresAt":%q,"daily":{"from":"00:00","to":"24:00","timeZone":"UTC"}}`, later)
+	if status, _ := s.send("admin", "POST", "/api/grants", ownerHours); status != 400 {
+		t.Errorf("an owner with hours: %d", status)
+	}
+
 	misspelled := `{"email":"alice@example.com","namespace":"payments","role":"viewer","expires":"2026-12-31T00:00:00Z"}`
 	if status, _ := s.send("admin", "POST", "/api/grants", misspelled); status != 400 {
 		t.Errorf("a misspelled end was accepted: %d", status)
@@ -236,7 +263,7 @@ func TestGrants(t *testing.T) {
 	for _, e := range events {
 		actions = append(actions, fmt.Sprintf("%s %s %s", strings.TrimSuffix(e.Email, "@example.com"), e.Action, strings.TrimSuffix(e.Details["person"], "@example.com")))
 	}
-	if got := strings.Join(actions, ", "); got != "owner grant.revoke alice, owner grant.create alice, admin grant.create owner" {
+	if got := strings.Join(actions, ", "); got != "owner grant.revoke alice, owner grant.create later, owner grant.create alice, admin grant.create owner" {
 		t.Errorf("audit: %s", got)
 	}
 	if status, _ := s.send("owner", "GET", "/api/audit?namespace=orders", ""); status != 403 {

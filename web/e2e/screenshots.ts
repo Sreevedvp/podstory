@@ -73,9 +73,14 @@ const shots: Shot[] = [
   ['06-access-too-long', { ...desktop, colorScheme: 'light' }, async (page) => {
     await openPage(page, 'access');
     await page.getByLabel('Person').fill('bob@example.com');
-    await page.getByLabel('Lasts for').selectOption('No end');
+    await page.getByRole('button', { name: 'No end' }).click();
     await page.getByRole('button', { name: 'Give access' }).click();
   }, 'olivia'],
+  ['06-access-time-range', { ...desktop, colorScheme: 'light' }, async (page) => {
+    await openPage(page, 'access');
+    await page.getByLabel('Person').fill('bob@example.com');
+    await page.getByRole('button', { name: '9 to 17 for five days' }).click();
+  }, 'adam'],
   ['06-audit-light', { ...desktop, colorScheme: 'light' }, (page) => openPage(page, 'audit'), 'adam'],
   ['06-audit-dark', { ...desktop, colorScheme: 'dark' }, (page) => openPage(page, 'audit'), 'olivia'],
   ['06-no-access', { ...desktop, colorScheme: 'light' }, (page) => page.goto(`${url}/logs`), 'adam'],
